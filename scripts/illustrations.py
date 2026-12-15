@@ -234,24 +234,37 @@ def chercher_recentes(tous: dict[str, dict[str, object]], mode: str = "") -> Non
     else:
         publies = {i.split(":")[1]: l for i, l in tous.items()
                    if l["statut"] == "publie" and "photos_recentes" not in l}
+    # En mode « --completer », les lieux déjà repris sont notés à côté de la base : une relance
+    # après interruption ne les refait pas. Le fichier est supprimé quand tout est parcouru.
+    deja = base.FICHIER.with_name(".completer-faits")
+    if mode == "--completer" and deja.exists():
+        faits_avant = set(deja.read_text(encoding="utf-8").split())
+        publies = {q: l for q, l in publies.items() if q not in faits_avant}
     faits = wikidata(list(publies))
     n = trouves = 0
     for q, lieu in publies.items():
         f = faits.get(q)
         try:
-            lieu["photos_recentes"] = recentes(lieu, q, f, categorie=mode != "--rapide") if f else []
+            nouvelles = recentes(lieu, q, f, categorie=mode != "--rapide") if f else []
+            if len(nouvelles) >= len(lieu.get("photos_recentes", [])):  # type: ignore[arg-type]
+                lieu["photos_recentes"] = nouvelles
         except (KeyError, ValueError, TypeError, ZeroDivisionError) as e:
             # Métadonnées inattendues : le lieu sera repris au prochain passage.
             print(f"{lieu['nom']} : ignoré pour cette fois ({e!r})", flush=True)
             continue
         trouves += bool(lieu["photos_recentes"])
         n += 1
+        if mode == "--completer":
+            with deja.open("a", encoding="utf-8") as fd:
+                fd.write(q + "\n")
         if n % 10 == 0:
             base.FICHIER.write_text("".join(json.dumps(l, ensure_ascii=False) + "\n" for l in tous.values()),
                                     encoding="utf-8")
             print(f"{n}/{len(publies)} lieux parcourus, {trouves} avec des photos récentes", flush=True)
         time.sleep(3)
     base.FICHIER.write_text("".join(json.dumps(l, ensure_ascii=False) + "\n" for l in tous.values()), encoding="utf-8")
+    if mode == "--completer":
+        deja.unlink(missing_ok=True)
     print(f"{n} lieux parcourus, {trouves} avec des photos récentes")
 
 

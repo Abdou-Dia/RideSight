@@ -105,7 +105,8 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   de sa catégorie. Ne sont gardées que les photos en paysage, d'au moins 1600 pixels de large, dont le nom de
   fichier cite le lieu et n'annonce pas autre chose (intérieur, détail, foule, manifestation…). L'option `--rapide`
   ne regarde pas la catégorie (deux fois moins d'appels, que Wikimedia limite fortement) ; `--completer` reprend
-  ensuite, avec la catégorie, les lieux qui ont moins de 3 photos récentes. Dans la page
+  ensuite, avec la catégorie, les lieux qui ont moins de 3 photos récentes, sans jamais en réduire le nombre ;
+  interrompu, il reprend où il s'était arrêté (liste tenue dans `lieux/.completer-faits`). Dans la page
   « Lieux », « Prendre celle-ci » remplace la photo du lieu par la photo récente choisie, qui est alors retenue.
 - Le fichier peut porter la décision (`illustration_statut` : retenue ou ecartee) ; elle ne s'applique qu'aux
   photos encore à décider en base. 193 photos sans signalement de lieux publiés sont retenues (décision du
