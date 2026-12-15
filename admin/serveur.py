@@ -260,7 +260,9 @@ class Requete(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                         # Vignettes des photos proposées, servies par Wikimedia Commons.
+                         "img-src 'self' https://upload.wikimedia.org")
         self.end_headers()
         self.wfile.write(corps)
 
