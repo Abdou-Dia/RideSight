@@ -109,16 +109,35 @@ def decider(demande: dict[str, object]) -> dict[str, object]:
     if statut == "a_valider":
         if poses:
             raise Refus("une correction s'enregistre avec une validation ou un refus")
-        poses += ["statut = 'a_valider'", "valide_par = null", "valide_le = null"]
+        poses += ["statut = 'a_valider'", "valide_par = null", "valide_le = null", "mis_en_avant = false"]
     else:
         poses += ["statut = %s", "valide_par = %s", "valide_le = now()"]
         valeurs += [statut, par]
+        if statut == "valide":
+            # Valider une ligne signalée annulée ou reportée, c'est décider qu'elle a bien lieu :
+            # le signalement tombe, sinon la ligne resterait retenue hors diffusion.
+            poses.append("signalements = array_remove(signalements, 'annule_ou_reporte')")
+        else:
+            poses.append("mis_en_avant = false")
     with connexion() as cx:
         ligne = cx.execute(
             f"update journal_evenements set {', '.join(poses)} where cle = %s returning *",
             [*valeurs, cle]).fetchone()
     if ligne is None:
         raise Refus("événement introuvable")
+    return ligne
+
+
+def mettre_en_avant(demande: dict[str, object]) -> dict[str, object]:
+    cle, valeur = demande.get("cle"), demande.get("valeur")
+    if not isinstance(cle, str) or not isinstance(valeur, bool):
+        raise Refus("demande incomplète")
+    with connexion() as cx:
+        ligne = cx.execute(
+            "update journal_evenements set mis_en_avant = %s where cle = %s and statut = 'valide' returning *",
+            [valeur, cle]).fetchone()
+    if ligne is None:
+        raise Refus("seul un événement validé peut être mis en avant")
     return ligne
 
 
@@ -173,12 +192,16 @@ class Requete(BaseHTTPRequestHandler):
         if not self._local() or self.headers.get("X-RideSight") != "1":
             return self._json(403, {"erreur": "accès local seulement"})
         try:
-            if urlparse(self.path).path != "/api/decision":
+            chemin = urlparse(self.path).path
+            if chemin not in ("/api/decision", "/api/mise-en-avant"):
                 return self._json(404, {"erreur": "page inconnue"})
             taille = int(self.headers.get("Content-Length") or 0)
             if taille > 20000:
                 raise Refus("demande trop longue")
-            self._json(200, decider(json.loads(self.rfile.read(taille))))
+            demande = json.loads(self.rfile.read(taille))
+            if not isinstance(demande, dict):
+                raise Refus("demande incomplète")
+            self._json(200, decider(demande) if chemin == "/api/decision" else mettre_en_avant(demande))
         except (Refus, json.JSONDecodeError) as e:
             self._json(400, {"erreur": str(e)})
         except psycopg.Error as e:
@@ -193,7 +216,7 @@ def main() -> int:
         print("Définissez RIDESIGHT_DSN (voir README.md).")
         return 2
     with connexion() as cx:
-        cx.execute("select note_admin, latitude from journal_evenements limit 0")
+        cx.execute("select note_admin, latitude, mis_en_avant from journal_evenements limit 0")
     print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()

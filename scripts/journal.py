@@ -176,7 +176,10 @@ def importer(lignes: dict[str, dict[str, object]]) -> None:
     import psycopg  # installé seulement pour l'import : pip install "psycopg[binary]"
 
     colonnes = [*OBLIGATOIRES, *FACULTATIFS]
-    alerte = "'annule_ou_reporte' = any(excluded.signalements)"
+    # Une annulation relevée après la décision de l'administrateur arrive quand même sur la ligne ;
+    # une annulation qu'il a déjà vue en validant ne revient pas à chaque import.
+    alerte = ("('annule_ou_reporte' = any(excluded.signalements) and (j.valide_le is null or "
+              "excluded.releve_le > (j.valide_le at time zone 'Europe/Paris')::date))")
 
     def maj(c: str) -> str:
         condition = "j.statut = 'a_valider'"

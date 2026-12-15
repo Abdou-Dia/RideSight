@@ -143,6 +143,7 @@ function carte(x) {
   corps.append(el('p', { textContent: x.texte_fr }));
   const prix = x.gratuit ? 'Gratuit' : x.prix_indicatif;
   const pastilles = el('div', { className: 'pastilles' });
+  if (x.mis_en_avant) pastilles.append(el('span', { className: 'pastille moyen', textContent: 'Mis en avant' }));
   if (prix) pastilles.append(el('span', { className: 'pastille', textContent: prix }));
   for (const s of x.signalements) { const [t, c] = SIGNALEMENTS[s] || [s, '']; pastilles.append(el('span', { className: 'pastille ' + c, textContent: t })); }
   if (pastilles.children.length) corps.append(pastilles);
@@ -165,7 +166,7 @@ function carte(x) {
       bouton('Corriger', '', () => a.querySelector('form') ? a.querySelector('form').remove() : a.append(formulaire(x, a))));
   } else {
     actes.append(bouton('Remettre à valider', '', () => decider(x, 'a_valider', a)));
-    if (x.statut === 'valide') actes.append(bouton('Refuser', 'refuser', () => decider(x, 'refuse', a)));
+    if (x.statut === 'valide') actes.append(bouton(x.mis_en_avant ? 'Ne plus mettre en avant' : 'Mettre en avant', '', () => mettreEnAvant(x, a)), bouton('Refuser', 'refuser', () => decider(x, 'refuse', a)));
     else actes.append(bouton('Valider', 'valider', () => decider(x, 'valide', a)));
   }
   a.append(actes);
@@ -193,6 +194,16 @@ function formulaire(x, a) {
     decider(x, 'valide', a, corrections);
   };
   return f;
+}
+
+async function mettreEnAvant(x, a) {
+  try {
+    const r = await fetch('/api/mise-en-avant', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify({ cle: x.cle, valeur: !x.mis_en_avant }) });
+    const d = await r.json();
+    if (!r.ok) return dire(d.erreur || 'Erreur', true);
+    a.replaceWith(carte(d));
+    dire(d.mis_en_avant ? 'Mis en avant : visible dans toute l’Île-de-France.' : 'Mise en avant retirée.');
+  } catch (e) { dire('Écran de validation injoignable.', true); }
 }
 
 async function decider(x, nouveau, a, corrections = {}) {

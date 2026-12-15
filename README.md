@@ -37,6 +37,7 @@ psql -U postgres -c "create database ridesight"                              # u
 psql -U postgres -d ridesight -f supabase/migrations/001_journal_evenements.sql   # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/002_note_admin.sql           # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/003_coordonnees.sql          # une seule fois
+psql -U postgres -d ridesight -f supabase/migrations/004_diffusion.sql            # une seule fois
 pip install "psycopg[binary]"                                                # une seule fois
 $env:RIDESIGHT_DSN = "host=localhost dbname=ridesight user=postgres password=..."
 python scripts/journal.py verifier    # contrôle les fichiers
@@ -52,12 +53,25 @@ Une ligne dont le lieu n'est pas dans la table reste sans position et porte le s
 `sans_position` : elle ne pourra pas apparaître dans « autour de vous » tant que le lieu n'est pas ajouté à la table.
 Le contrôle refuse une position hors Île-de-France ou incohérente avec le département.
 
+## Diffusion et sélection pour la tablette
+
+- La vue `evenements_diffuses` (migration 004) est ce que la tablette télécharge : les événements validés
+  d'aujourd'hui à J+7, sans les champs réservés à l'administrateur. Un événement validé qui reçoit ensuite
+  un signalement « annulé ou reporté » est retenu jusqu'à nouvelle décision.
+- La position de la voiture ne quitte jamais la tablette : c'est elle qui applique la règle de proximité.
+  `scripts/selection.py` en est la version de référence, que l'application Android doit reproduire :
+  « autour de vous » (15 km, le plus proche d'abord), puis « à Paris », puis les événements mis en avant.
+- Essai : `python scripts/selection.py 49.0097 2.5479` (base locale) ou avec `--journal` (tout le journal,
+  comme s'il était validé). Contrôle de la règle : `python tests/test_selection.py`.
+- Dans l'écran de validation, un événement validé peut être « mis en avant » : il est alors visible dans
+  toute l'Île-de-France.
+
 ## Écran de validation
 
 Une page locale pour relire le journal : valider, refuser ou corriger chaque événement.
 Rien n'est montré aux passagers tant qu'une ligne n'est pas validée.
 
-Prérequis : la base locale ci-dessus, avec les migrations 001 à 003 et un import du journal.
+Prérequis : la base locale ci-dessus, avec les migrations 001 à 004 et un import du journal.
 
 ```powershell
 pip install "psycopg[binary]"
