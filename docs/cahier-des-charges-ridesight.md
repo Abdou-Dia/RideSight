@@ -51,8 +51,8 @@ Le passager voit en permanence un écran utile, change de langue d'un geste et p
 - Direction : à l'arrêt ou sous 10 km/h, le cap GPS n'est pas fiable ; l'app garde le dernier cap valide (seuil à régler en test).
 - Sans action pendant 30 secondes, retour au mode guide ; le compteur repart à chaque toucher. Une alerte n'interrompt jamais une fiche ouverte : elle attend le retour au mode guide, ou est abandonnée si le lieu est dépassé.
 - Sélecteur de langue visible en permanence (codes FR, EN, ES, IT, DE). Sans toucher pendant 10 minutes, l'app revient à la langue par défaut du chauffeur, pour le passager suivant (valeur à régler en test).
-- Titre du bandeau selon l'heure : « Aujourd'hui à Paris » avant 17 h, « Ce soir à Paris » ensuite, « Demain à Paris » quand il ne reste plus d'événement du jour. Hors de Paris, « à Paris » devient « autour de vous ».
-- Proximité : le bandeau et l'agenda présentent d'abord les événements proches de la voiture, dans un rayon de 15 km (valeur à régler en test) ; au-delà, seuls les événements mis en avant par l'admin apparaissent.
+- Titre du bandeau selon l'heure : « Aujourd'hui à Paris » avant 17 h, « Ce soir à Paris » ensuite, « Demain à Paris » quand il ne reste plus d'événement du jour. Hors de Paris, le bandeau a deux parties : « autour de vous » pour les événements proches, puis « à Paris ».
+- Proximité : le bandeau et l'agenda présentent les événements proches de la voiture, dans un rayon de 15 km (valeur à régler en test), et toujours ceux de Paris, où que soit la voiture en Île-de-France. Les événements proches passent en premier. Hors de ces deux cas, seuls les événements mis en avant par l'admin apparaissent.
 - Texte lisible à 1 mètre : grande police, fort contraste, thème sombre la nuit, thème clair le jour pour rester lisible au soleil.
 - Aucune donnée saisie ni collectée sur le passager.
 
