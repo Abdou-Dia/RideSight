@@ -60,9 +60,10 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   un signalement « annulé ou reporté » est retenu jusqu'à nouvelle décision.
 - La position de la voiture ne quitte jamais la tablette : c'est elle qui applique la règle de proximité.
   `scripts/selection.py` en est la version de référence, que l'application Android doit reproduire :
-  « autour de vous » (15 km, le plus proche d'abord), puis « à Paris », puis les événements mis en avant.
+  « autour de vous » (15 km, 10 km quand la voiture est en petite couronne ; le plus proche d'abord), puis « à Paris », puis les événements mis en avant.
 - Essai : `python scripts/selection.py 49.0097 2.5479` (base locale) ou avec `--journal` (tout le journal,
-  comme s'il était validé). Contrôle de la règle : `python tests/test_selection.py`.
+  comme s'il était validé). La zone de la voiture se lit dans `scripts/contours.json` (contours des départements
+  75, 92, 93, 94, données INSEE/IGN, Licence Ouverte 2.0), que la tablette embarquera. Contrôle de la règle : `python tests/test_selection.py`.
 - Dans l'écran de validation, un événement validé peut être « mis en avant » : il est alors visible dans
   toute l'Île-de-France.
 

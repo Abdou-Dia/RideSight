@@ -5,7 +5,9 @@ jours), la garde en cache et applique cette règle elle-même : la position de l
 quitte jamais l'appareil. L'application Android doit donner les mêmes résultats que ce fichier.
 
 Règle (cahier des charges, « Proximité ») :
-  1. « autour »      : événements à moins de RAYON_KM de la voiture, les plus proches d'abord ;
+  1. « autour »      : événements proches de la voiture, les plus proches d'abord. Le rayon est de
+                       15 km, réduit à 10 km quand la voiture est en petite couronne, pour que le
+                       bloc « à Paris » y reste visible ;
   2. « paris »       : les événements de Paris qui ne sont pas déjà dans « autour » ;
   3. « mis_en_avant »: ailleurs, seulement ceux que l'administrateur a mis en avant.
 Un événement sans position ne peut pas entrer dans « autour ».
@@ -19,22 +21,24 @@ Essai sur le PC :
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 from math import asin, cos, radians, sin, sqrt
 from zoneinfo import ZoneInfo
 
-RAYON_KM = 15.0          # à régler en test
+RAYON_KM = 15.0                  # à régler en test
+RAYON_PETITE_COURONNE_KM = 10.0  # voiture dans le 92, le 93 ou le 94
 HEURE_SOIR = time(17, 0)  # « Aujourd'hui » avant, « Ce soir » ensuite
 DUREE_SANS_FIN = timedelta(hours=3)  # un événement sans heure de fin est tenu pour fini 3 h après son début
 PARIS_TZ = ZoneInfo("Europe/Paris")
-# Contour simplifié de Paris (boulevard périphérique et les deux bois), latitude, longitude.
-# Sert seulement à choisir le titre du bandeau ; à remplacer par le contour de la carte embarquée.
-CONTOUR_PARIS = [(48.9020, 2.3200), (48.9010, 2.3700), (48.8990, 2.3950), (48.8790, 2.4130),
-                 (48.8470, 2.4160), (48.8450, 2.4650), (48.8190, 2.4650), (48.8170, 2.4050),
-                 (48.8160, 2.3560), (48.8190, 2.3320), (48.8270, 2.3010), (48.8340, 2.2630),
-                 (48.8460, 2.2260), (48.8780, 2.2260), (48.8790, 2.2800), (48.8870, 2.2930)]
+# Contours simplifiés de Paris et des trois départements de petite couronne (latitude, longitude),
+# précis à quelques centaines de mètres. La tablette embarque le même fichier.
+CONTOURS: dict[str, list[tuple[float, float]]] = {
+    d: [(la, lo) for la, lo in points] for d, points in json.loads(
+        (Path(__file__).resolve().parent / "contours.json").read_text(encoding="utf-8"))["departements"].items()}
 
 Evenement = dict[str, object]
 
@@ -44,13 +48,29 @@ def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 6371 * 2 * asin(sqrt(h))
 
 
-def dans_paris(position: tuple[float, float]) -> bool:
+def _dans(contour: list[tuple[float, float]], position: tuple[float, float]) -> bool:
     lat, lon = position
     dedans = False
-    for (la1, lo1), (la2, lo2) in zip(CONTOUR_PARIS, CONTOUR_PARIS[1:] + CONTOUR_PARIS[:1]):
+    for (la1, lo1), (la2, lo2) in zip(contour, contour[1:] + contour[:1]):
         if (lo1 > lon) != (lo2 > lon) and lat < la1 + (la2 - la1) * (lon - lo1) / (lo2 - lo1):
             dedans = not dedans
     return dedans
+
+
+def dans_paris(position: tuple[float, float]) -> bool:
+    return _dans(CONTOURS["75"], position)
+
+
+def zone_voiture(position: tuple[float, float]) -> str:
+    if dans_paris(position):
+        return "paris"
+    if any(_dans(CONTOURS[d], position) for d in ("92", "93", "94")):
+        return "petite_couronne"
+    return "grande_couronne"
+
+
+def rayon_pour(position: tuple[float, float]) -> float:
+    return RAYON_PETITE_COURONNE_KM if zone_voiture(position) == "petite_couronne" else RAYON_KM
 
 
 def _jour(v: object) -> date:
@@ -78,8 +98,10 @@ def fini(e: Evenement, maintenant: datetime) -> bool:
 
 
 def repartir(evenements: list[Evenement], position: tuple[float, float],
-             rayon_km: float = RAYON_KM) -> dict[str, list[Evenement]]:
+             rayon_km: float | None = None) -> dict[str, list[Evenement]]:
     """Range les événements dans les trois blocs ; ceux qui n'entrent dans aucun sont écartés."""
+    if rayon_km is None:
+        rayon_km = rayon_pour(position)
     blocs: dict[str, list[Evenement]] = {"autour": [], "paris": [], "mis_en_avant": []}
     for e in evenements:
         d = None
@@ -103,7 +125,7 @@ def repartir(evenements: list[Evenement], position: tuple[float, float],
 
 
 def bandeau(evenements: list[Evenement], position: tuple[float, float], maintenant: datetime,
-            rayon_km: float = RAYON_KM) -> dict[str, object]:
+            rayon_km: float | None = None) -> dict[str, object]:
     """Ce que montre le bandeau : les événements du jour encore à venir, sinon ceux de demain."""
     aujourdhui = maintenant.date()
     du_jour = [e for e in evenements if ouvert_le(e, aujourdhui) and not fini(e, maintenant)]
@@ -124,7 +146,7 @@ def bandeau(evenements: list[Evenement], position: tuple[float, float], maintena
 
 
 def agenda(evenements: list[Evenement], position: tuple[float, float], maintenant: datetime,
-           rayon_km: float = RAYON_KM, jours: int = 7) -> list[dict[str, object]]:
+           rayon_km: float | None = None, jours: int = 7) -> list[dict[str, object]]:
     """L'agenda : pour chaque jour d'aujourd'hui à J+7, les trois blocs."""
     pages = []
     for n in range(jours + 1):
@@ -153,15 +175,15 @@ def main() -> int:
     p.add_argument("latitude", type=float)
     p.add_argument("longitude", type=float)
     p.add_argument("--quand", help="date et heure de Paris, AAAA-MM-JJTHH:MM (par défaut : maintenant)")
-    p.add_argument("--rayon", type=float, default=RAYON_KM)
+    p.add_argument("--rayon", type=float, help="rayon en km (par défaut : 15, ou 10 en petite couronne)")
     p.add_argument("--journal", action="store_true", help="tout le journal, comme s'il était validé (sans base)")
     a = p.parse_args()
     maintenant = (datetime.fromisoformat(a.quand).replace(tzinfo=PARIS_TZ) if a.quand else datetime.now(PARIS_TZ))
     evenements = charger(a.journal)
     position = (a.latitude, a.longitude)
     b = bandeau(evenements, position, maintenant, a.rayon)
-    print(f"{len(evenements)} événements diffusables ; voiture {'dans' if dans_paris(position) else 'hors de'} Paris ; "
-          f"{maintenant:%d/%m/%Y %H:%M} ; rayon {a.rayon:g} km")
+    print(f"{len(evenements)} événements diffusables ; voiture en zone {zone_voiture(position)} ; "
+          f"{maintenant:%d/%m/%Y %H:%M} ; rayon {a.rayon or rayon_pour(position):g} km")
     for partie in b["parties"]:  # type: ignore[union-attr]
         print(f"\n{partie['titre']} ({len(partie['evenements'])})")
         for e in partie["evenements"][:8]:

@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from selection import PARIS_TZ, agenda, bandeau, dans_paris, fini, repartir
+from selection import PARIS_TZ, agenda, bandeau, dans_paris, fini, rayon_pour, repartir, zone_voiture
 
 VERSAILLES, ROISSY, CHATELET = (48.8049, 2.1204), (49.0097, 2.5479), (48.8584, 2.3470)
 
@@ -28,6 +28,19 @@ noms = lambda l: [e["titre"] for e in l]
 
 assert dans_paris(CHATELET) and not dans_paris(VERSAILLES) and not dans_paris(ROISSY)
 assert dans_paris((48.8433, 2.2530)) and not dans_paris((48.8920, 2.2380))  # stade Jean-Bouin ; La Défense
+
+PETITE = {"La Défense": (48.892, 2.238), "Saint-Denis": (48.9245, 2.3602), "Créteil": (48.777, 2.455),
+          "Orly ville": (48.744, 2.393), "Boulogne": (48.8241, 2.2326), "Montreuil": (48.8624, 2.441)}
+GRANDE = {"Versailles": VERSAILLES, "Roissy": ROISSY, "Disneyland": (48.8723, 2.7755), "Massy": (48.7318, 2.2894),
+          "Cergy": (49.038, 2.078), "Orly aéroport": (48.7262, 2.3652), "Saint-Germain": (48.8979, 2.0936), "Fontainebleau": (48.4024, 2.7004)}
+for nom, p in PETITE.items():
+    assert zone_voiture(p) == "petite_couronne" and rayon_pour(p) == 10, nom
+for nom, p in GRANDE.items():
+    assert zone_voiture(p) == "grande_couronne" and rayon_pour(p) == 15, nom
+assert zone_voiture(CHATELET) == "paris" and rayon_pour(CHATELET) == 15
+# Depuis La Défense : le Louvre (8 km) reste « autour », Bercy (11 km) repasse dans « à Paris ».
+d = repartir(E[:3], PETITE["La Défense"])
+assert noms(d["autour"]) == ["louvre"] and noms(d["paris"]) == ["concert bercy"]
 
 b = repartir(E[:7], VERSAILLES)
 assert noms(b["autour"]) == ["château"]
