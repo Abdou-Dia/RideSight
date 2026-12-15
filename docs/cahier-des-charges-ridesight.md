@@ -7,23 +7,23 @@ Dec 13, 2026 · @Abdourakhmane
 Une app Android installée sur la tablette du chauffeur VTC fait office de guide pour le passager : selon la position de la voiture, elle présente les lieux d'intérêt proches et les événements en cours ou à venir. Le chauffeur paie un abonnement ; l'app ne contient aucune publicité.
 
 - **Pour le passager** : il découvre la ville et son actualité pendant le trajet (touristes, visiteurs d'affaires, Parisiens).
-- **Pour le chauffeur** : une prestation premium sans effort. Il n'a plus à suivre l'agenda de Paris et peut se concentrer sur l'échange avec son client.
+- **Pour le chauffeur** : une prestation premium sans effort. Il n'a plus à suivre l'agenda de Paris et de sa région et peut se concentrer sur l'échange avec son client.
 - **Différence avec les tablettes publicitaires** : même format (tablette fixée, affichage continu), mais le contenu est éditorial et le chauffeur est le client payant, pas le support d'une régie.
 - **Modèle** : SaaS vendu à tous les chauffeurs VTC, sous le nom RideSight, dans la gamme Ride (avec RidePilot et RideProof).
 
 ## Périmètre v1
 
-La v1 couvre Paris intra-muros, en cinq langues, et s'adresse à tous les chauffeurs VTC dès le lancement.
+La v1 couvre toute l'Île-de-France (Paris, petite couronne, grande couronne), en cinq langues, et s'adresse à tous les chauffeurs VTC dès le lancement.
 
 | Sujet | Décision v1 |
 | --- | --- |
 | Cible | Tous les chauffeurs VTC, inscription en ligne |
 | Matériel | Tablette Android du chauffeur, app épinglée à l'écran (aucune tablette fournie) |
-| Zone | Paris intra-muros |
+| Zone | Île-de-France : Paris (75), petite couronne (92, 93, 94), grande couronne (77, 78, 91, 95) |
 | Langues | FR, EN, ES, IT, DE, au choix du passager à l'écran |
 | Passager | Consultation tactile, retour automatique au mode guide |
 | Fonctionnement | Affichage continu de l'ouverture à la fermeture de l'app |
-| Contenu | Import automatique, publication directe des sources fiables, validation par l'admin pour les seuls cas signalés |
+| Contenu | Import automatique et relevé quotidien par recherche web ; publication directe des seules sources fiables, validation par l'admin pour tout le reste |
 | Marque | RideSight, gamme Ride |
 | Paiement | Abonnement mensuel Stripe avec essai gratuit |
 
@@ -51,7 +51,8 @@ Le passager voit en permanence un écran utile, change de langue d'un geste et p
 - Direction : à l'arrêt ou sous 10 km/h, le cap GPS n'est pas fiable ; l'app garde le dernier cap valide (seuil à régler en test).
 - Sans action pendant 30 secondes, retour au mode guide ; le compteur repart à chaque toucher. Une alerte n'interrompt jamais une fiche ouverte : elle attend le retour au mode guide, ou est abandonnée si le lieu est dépassé.
 - Sélecteur de langue visible en permanence (codes FR, EN, ES, IT, DE). Sans toucher pendant 10 minutes, l'app revient à la langue par défaut du chauffeur, pour le passager suivant (valeur à régler en test).
-- Titre du bandeau selon l'heure : « Aujourd'hui à Paris » avant 17 h, « Ce soir à Paris » ensuite, « Demain à Paris » quand il ne reste plus d'événement du jour.
+- Titre du bandeau selon l'heure : « Aujourd'hui à Paris » avant 17 h, « Ce soir à Paris » ensuite, « Demain à Paris » quand il ne reste plus d'événement du jour. Hors de Paris, « à Paris » devient « autour de vous ».
+- Proximité : le bandeau et l'agenda présentent d'abord les événements proches de la voiture, dans un rayon de 15 km (valeur à régler en test) ; au-delà, seuls les événements mis en avant par l'admin apparaissent.
 - Texte lisible à 1 mètre : grande police, fort contraste, thème sombre la nuit, thème clair le jour pour rester lisible au soleil.
 - Aucune donnée saisie ni collectée sur le passager.
 
@@ -99,32 +100,36 @@ Rôles : administrateur (tout) et éditeur (contenu seulement).
 
 ## Données : lieux et événements
 
-Le contenu combine une base de lieux constituée une fois puis enrichie, et des événements importés chaque jour depuis des sources ouvertes, publiés directement quand la source est fiable et la fiche complète ; les autres passent par la file de validation.
+Le contenu combine une base de lieux constituée une fois puis enrichie, et des événements d'Île-de-France collectés chaque jour par deux voies : l'import de sources ouvertes, publié directement quand la source est fiable et la fiche complète, et un relevé par recherche web (le journal d'événements), dont chaque ligne attend la validation d'un administrateur.
 
 ### Sources
 
 | Source | Contenu | Accès | Statut |
 | --- | --- | --- | --- |
-| [Que faire à Paris](https://www.data.gouv.fr/datasets/que-faire-a-paris-evenements-et-activites) (Ville de Paris) | Agenda culturel, sorties, loisirs à Paris | Jeu de données ouvert (CSV, API open data) | Source principale v1, licence à confirmer |
-| [OpenAgenda](https://developers.openagenda.com/en/) | Événements publiés par les organisateurs, par agenda | API REST v2, filtre en cours / à venir | À intégrer, sélection des agendas parisiens |
+| [Que faire à Paris](https://www.data.gouv.fr/datasets/que-faire-a-paris-evenements-et-activites) (Ville de Paris) | Agenda culturel, sorties, loisirs à Paris | Jeu de données ouvert (CSV, API open data) | Source principale pour Paris, licence à confirmer |
+| [OpenAgenda](https://developers.openagenda.com/en/) | Événements publiés par les organisateurs, par agenda | API REST v2, filtre en cours / à venir | À intégrer, sélection d'agendas d'Île-de-France |
+| Journal d'événements (relevé web quotidien) | Événements de toute l'Île-de-France, relevés sur les données ouvertes et les sites officiels des lieux et organisateurs | Tâche planifiée, dépôt `ridesight` (`journal/`), puis base | En service ; jamais publié sans validation admin |
 | OpenStreetMap / Wikidata | Monuments, musées, stades, salles, coordonnées | Extraction ponctuelle | Base de lieux initiale, attribution obligatoire |
 | Billetteries (concerts, sport) | Grands concerts, matchs | API partenaires | À évaluer : conditions d'usage et coût |
 | Saisie admin | Salons, grands événements, mises en avant | Back-office | v1 |
 
 ### Modèle de données (simplifié)
 
-- **Lieu** : nom, catégorie, adresse, arrondissement, horaires, coordonnées, rayon de déclenchement (en mètres), secteur d'approche (facultatif), photo et crédit, textes en 5 langues, statut.
+- **Lieu** : nom, catégorie, adresse, commune (et arrondissement à Paris), département, horaires, coordonnées, rayon de déclenchement (en mètres), secteur d'approche (facultatif), photo et crédit, textes en 5 langues, statut.
 - **Zone d'exclusion** : nom, contour sur la carte, motif (tunnel, voie sur berge, périphérique).
-- **Événement** : titre, dates de début et fin, lieu rattaché ou à défaut adresse, arrondissement et coordonnées propres, catégorie, prix indicatif, photo et crédit, source et identifiant source, lien, textes en 5 langues, statut, mise en avant.
+- **Événement** : titre, dates de début et fin, lieu rattaché ou à défaut adresse, commune, département et coordonnées propres, catégorie, prix indicatif, photo et crédit, source et identifiant source, lien, textes en 5 langues, statut, mise en avant.
+- **Journal d'événements** : une ligne par événement relevé, avec sa clé anti-doublon, sa zone (Paris, petite couronne, grande couronne), sa source et le type de source, ses signalements, son statut (à valider, validé, refusé), le nom du validateur et la date de validation.
 - **Import** : source, date, nombre de lignes créées, mises à jour, rejetées.
 
 ### Règles
 
 - Import automatique tous les matins à 6 h (tâche planifiée), pour un contenu à jour avant le début de service ; les événements passés sont archivés automatiquement.
-- Dédoublonnage par lieu, date et titre proche.
+- Journal d'événements : une tâche planifiée relève chaque matin à 5 h 40 les événements d'aujourd'hui à J+7 dans les huit départements. Elle ne garde que des faits (titre, dates, heures, lieu, adresse, prix), rédige elle-même un texte court, ne reprend aucune photo et préfère les données ouvertes et les sites officiels ; une ligne trouvée ailleurs porte le signalement « source non officielle ».
+- Aucune ligne du journal n'est publiée directement : toutes arrivent au statut « à valider » et un administrateur valide ou refuse chacune. Un nouvel import ne revient jamais sur une décision prise.
+- Dédoublonnage par lieu, date et titre proche, y compris entre le journal et les imports.
 - Publication directe si les trois conditions sont réunies : la source figure dans la liste des sources fiables (Que faire à Paris, agendas OpenAgenda sélectionnés, saisie admin) ; la fiche est complète (titre, dates, catégorie reconnue, lieu rattaché ou coordonnées dans la zone couverte) ; aucun signalement automatique.
 - Signalement automatique, donc passage par la file de validation : champ obligatoire manquant, doublon probable, catégorie non reconnue, adresse hors zone, traduction en échec, mot-clé sensible.
-- Contenus sensibles : les événements politiques, religieux ou réservés aux adultes ne sont jamais publiés directement (liste de mots-clés et de catégories à valider avant le lot 1).
+- Contenus sensibles : les événements politiques, religieux ou réservés aux adultes (et, dans le journal, les jeux d'argent) ne sont jamais publiés directement ; le journal les signale sans les écarter, l'administrateur tranche (liste de mots-clés et de catégories à valider avant le lot 1).
 - Catégories : une table de correspondance range les catégories de chaque source dans les six catégories de l'app ; une catégorie source inconnue envoie l'événement en validation.
 - Textes courts générés et traduits automatiquement, relus par sondage. Un contenu n'est diffusé que lorsque ses cinq langues existent : tant qu'une traduction est en échec, il reste en file de validation, dans toutes les langues.
 - Seules les photos libres de droits ou sous licence sont affichées, crédit visible sous la photo ; sans photo réutilisable, la fiche s'affiche sans image. Les photos des agendas ne sont pas reprises par défaut.
@@ -135,7 +140,7 @@ Le serveur importe et prépare le contenu chaque matin ; la tablette le garde en
 
 *Diagram: Le serveur prépare le contenu, la tablette déclenche les alertes elle-même (architecture · 4 sources, backend Supabase, 2 clients)*
 
-- **App tablette** : Android natif Kotlin, installée depuis le Play Store sur la tablette du chauffeur, épinglage d'écran (pas de vrai mode kiosque, ni de démarrage au boot). À prototyper en premier sur 2 ou 3 tablettes. Fond de carte de Paris et noms de rues embarqués pour fonctionner hors connexion. La géolocalisation de RideProof est réutilisable.
+- **App tablette** : Android natif Kotlin, installée depuis le Play Store sur la tablette du chauffeur, épinglage d'écran (pas de vrai mode kiosque, ni de démarrage au boot). À prototyper en premier sur 2 ou 3 tablettes. Fond de carte d'Île-de-France et noms de rues embarqués (poids du fichier à mesurer au prototype) pour fonctionner hors connexion. La géolocalisation de RideProof est réutilisable.
 - **Back-office** : React, hébergé avec le backend.
 - **Backend** : Supabase (Postgres, Auth, Storage, Edge Functions planifiées) et notifications push (Firebase Cloud Messaging) pour l'arrêt et les réglages instantanés, projet dédié à RideSight.
 - **Paiement** : Stripe Billing, synchronisé par webhooks.
@@ -176,19 +181,19 @@ L'app traite la position du véhicule et les données du chauffeur abonné, jama
 - **Passager** : aucune donnée collectée, aucun compte, aucune caméra ni micro utilisés.
 - **Sécurité routière** : écran fixé à l'arrière, hors du champ de vision du conducteur ; aucune action du chauffeur en roulant. Règles du Code de la route sur les écrans embarqués à vérifier.
 - **Fixation** : recommandations de support d'appui-tête dans le guide d'installation ; responsabilité du chauffeur.
-- **Contenus** : respect des licences des sources (attribution OpenStreetMap, conditions Que faire à Paris et OpenAgenda), droits des photos.
+- **Contenus** : respect des licences des sources (attribution OpenStreetMap, conditions Que faire à Paris et OpenAgenda), droits des photos ; pour le relevé web, reprise des seuls faits, textes rédigés par nous, lien vers la source, respect des conditions d'utilisation des sites consultés (à faire confirmer par le conseil juridique).
 - **Contrat** : CGU et CGV de l'abonnement, mentions légales de la marque.
 
 ## Lots et points ouverts
 
 Le projet avance en quatre lots, de la base de contenu au lancement commercial, chacun validable séparément.
 
-1. **Lot 1 — Contenu** : base Supabase, import Que faire à Paris et OpenAgenda, 150 à 200 lieux parisiens, back-office de validation et traduction.
+1. **Lot 1 — Contenu** : base PostgreSQL locale au schéma Supabase puis bascule sur Supabase (sous un mois), journal d'événements d'Île-de-France, import Que faire à Paris et OpenAgenda, 150 à 200 lieux parisiens et les grands sites de la région (liste à arrêter), back-office de validation et traduction.
 2. **Lot 2 — App tablette** : prototype de l'épinglage d'écran en premier, puis géolocalisation et alertes d'approche, fiches, agenda, 5 langues, cache hors connexion.
 3. **Lot 3 — Pilote** : test sur 3 à 5 véhicules Ride Executive pendant 2 à 4 semaines ; réglage des rayons, de la fréquence et de la lisibilité. Appairage et arrêt à distance avancés du lot 4 pour le pilote ; test de prix auprès de chauffeurs hors Ride Executive.
 4. **Lot 4 — Commercialisation** : inscription, Stripe, espace chauffeur, publication Play Store, site de la marque.
 
-Après la v1 : voix, QR codes vers la billetterie, autres villes et Île-de-France, statistiques chauffeur, tablette dédiée préconfigurée.
+Après la v1 : voix, QR codes vers la billetterie, autres villes, statistiques chauffeur, tablette dédiée préconfigurée.
 
 ### Points ouverts
 
@@ -198,4 +203,7 @@ Après la v1 : voix, QR codes vers la billetterie, autres villes et Île-de-Fran
 - [ ] Configuration minimale des tablettes, validée sur 2 ou 3 modèles
 - [ ] Validation juridique : RGPD, écrans embarqués, CGU et CGV, vérification du numéro de carte VTC
 - [ ] Liste des contenus sensibles et des sources fiables, à valider avant le lot 1
+- [ ] Liste des grands sites hors Paris à intégrer à la base de lieux (Versailles, La Défense, Saint-Denis, Marne-la-Vallée, Fontainebleau, aéroports…)
+- [ ] Rayon de proximité des événements et libellé du bandeau hors de Paris, à régler au pilote
+- [ ] Charge de validation quotidienne du journal (nombre de lignes par jour), à mesurer sur les premiers relevés
 - [ ] Structure juridique qui portera la marque
