@@ -23,6 +23,12 @@ python demarrer.py
 `demarrer.py` demande le mot de passe PostgreSQL, crée la base si besoin, applique les migrations,
 importe le journal et ouvre l'écran de validation. À relancer chaque jour ; la commande `psql` n'est pas nécessaire.
 
+### Raccourci sur le Bureau
+
+`powershell -ExecutionPolicy Bypass -File scripts\creer_raccourci.ps1` crée, une fois, le raccourci
+« RideSight - validation du journal ». Un double-clic récupère le dernier relevé, l'importe et ouvre
+l'écran de validation. Fermer la fenêtre PowerShell arrête l'écran.
+
 ## Sur le PC, étape par étape (si `psql` est installé)
 
 ```powershell
