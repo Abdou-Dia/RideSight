@@ -120,7 +120,7 @@ Le contenu combine une base de lieux constituée une fois puis enrichie, et des 
 - **Lieu** : nom, catégorie, adresse, commune (et arrondissement à Paris), département, horaires, coordonnées, rayon de déclenchement (en mètres), secteur d'approche (facultatif), photo et crédit, textes en 5 langues, statut.
 - **Zone d'exclusion** : nom, contour sur la carte, motif (tunnel, voie sur berge, périphérique).
 - **Événement** : titre, dates de début et fin, lieu rattaché ou à défaut adresse, commune, département et coordonnées propres, catégorie, prix indicatif, photo et crédit, source et identifiant source, lien, textes en 5 langues, statut, mise en avant.
-- **Journal d'événements** : une ligne par événement relevé, avec sa clé anti-doublon, sa zone (Paris, petite couronne, grande couronne), sa source et le type de source, ses signalements, son statut (à valider, validé, refusé), le nom du validateur et la date de validation.
+- **Journal d'événements** : une ligne par événement relevé, avec sa clé anti-doublon, sa zone (Paris, petite couronne, grande couronne), sa position GPS (reprise des données ouvertes ou d'une table des grands lieux ; une ligne sans position est signalée et ne peut pas apparaître dans « autour de vous »), sa source et le type de source, ses signalements, son statut (à valider, validé, refusé), le nom du validateur et la date de validation.
 - **Import** : source, date, nombre de lignes créées, mises à jour, rejetées.
 
 ### Règles

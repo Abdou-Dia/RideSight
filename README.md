@@ -19,22 +19,33 @@ git pull
 psql -U postgres -c "create database ridesight"                              # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/001_journal_evenements.sql   # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/002_note_admin.sql           # une seule fois
+psql -U postgres -d ridesight -f supabase/migrations/003_coordonnees.sql          # une seule fois
 pip install "psycopg[binary]"                                                # une seule fois
 $env:RIDESIGHT_DSN = "host=localhost dbname=ridesight user=postgres password=..."
 python scripts/journal.py verifier    # contrôle les fichiers
 python scripts/journal.py importer    # charge les nouveaux événements dans la base
 ```
 
+## Position GPS
+
+Chaque ligne porte `latitude` et `longitude`, nécessaires à la règle de proximité.
+Elles viennent du jeu de données ouvert quand il les fournit, sinon de la table `journal/lieux.json`
+(grandes salles, musées, stades, châteaux), appliquée par `python scripts/journal.py completer`.
+Une ligne dont le lieu n'est pas dans la table reste sans position et porte le signalement
+`sans_position` : elle ne pourra pas apparaître dans « autour de vous » tant que le lieu n'est pas ajouté à la table.
+Le contrôle refuse une position hors Île-de-France ou incohérente avec le département.
+
 ## Écran de validation
 
 Une page locale pour relire le journal : valider, refuser ou corriger chaque événement.
 Rien n'est montré aux passagers tant qu'une ligne n'est pas validée.
 
-Prérequis : la base locale ci-dessus, avec les migrations 001 et 002 et un import du journal.
+Prérequis : la base locale ci-dessus, avec les migrations 001 à 003 et un import du journal.
 
 ```powershell
 pip install "psycopg[binary]"
 $env:RIDESIGHT_DSN = "host=localhost port=5432 user=postgres password=... dbname=ridesight"
+cd C:\chemin\vers\RideSight      # le dossier du dépôt, là où se trouve le dossier admin
 python admin/serveur.py
 ```
 

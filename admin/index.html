@@ -84,7 +84,7 @@ const STATUTS = { a_valider: 'À valider', valide: 'Validés', refuse: 'Refusés
 const SIGNALEMENTS = {
   annule_ou_reporte: ['Annulé ou reporté', 'fort'], sensible: ['Sensible', 'fort'],
   source_non_officielle: ['Source non officielle', 'moyen'], doublon_possible: ['Doublon possible', 'moyen'],
-  info_incomplete: ['Info incomplète', ''],
+  sans_position: ['Sans position GPS', 'moyen'], info_incomplete: ['Info incomplète', ''],
 };
 const $ = id => document.getElementById(id);
 const el = (balise, props = {}, ...enfants) => {
@@ -150,6 +150,10 @@ function carte(x) {
   const source = el('p', { className: 'mu' }, 'Source : ');
   source.append(/^https:\/\//.test(x.source_url) ? el('a', { href: x.source_url, target: '_blank', rel: 'noopener noreferrer', textContent: x.source_nom }) : x.source_nom);
   source.append(` · relevé le ${jour(x.releve_le)}`);
+  if (typeof x.latitude === 'number' && typeof x.longitude === 'number') {
+    const carte = `https://www.openstreetmap.org/?mlat=${x.latitude}&mlon=${x.longitude}#map=16/${x.latitude}/${x.longitude}`;
+    source.append(' · ', el('a', { href: carte, target: '_blank', rel: 'noopener noreferrer', textContent: 'Voir la position sur la carte' }));
+  }
   if (x.valide_par) source.append(` · ${x.statut === 'valide' ? 'validé' : 'refusé'} par ${x.valide_par} le ${new Date(x.valide_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`);
   corps.append(source);
   a.append(corps);

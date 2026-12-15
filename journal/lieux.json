@@ -1,0 +1,236 @@
+{
+ "accor-arena|paris": {
+  "nom": "Accor Arena",
+  "commune": "Paris",
+  "latitude": 48.838708,
+  "longitude": 2.378767
+ },
+ "adidas-arena|paris": {
+  "nom": "adidas arena",
+  "commune": "Paris",
+  "latitude": 48.898785,
+  "longitude": 2.362074
+ },
+ "chapelle-royale-du-chateau-de-versailles|versailles": {
+  "nom": "Chapelle royale du château de Versailles",
+  "commune": "Versailles",
+  "latitude": 48.805005,
+  "longitude": 2.122271
+ },
+ "chapiteau-du-cirque-phenix|paris": {
+  "nom": "Chapiteau du Cirque Phénix",
+  "commune": "Paris",
+  "latitude": 48.829964,
+  "longitude": 2.406875
+ },
+ "chateau-de-fontainebleau|fontainebleau": {
+  "nom": "Château de Fontainebleau",
+  "commune": "Fontainebleau",
+  "latitude": 48.402363,
+  "longitude": 2.700389
+ },
+ "chateau-de-vaux-le-vicomte|maincy": {
+  "nom": "Château de Vaux-le-Vicomte",
+  "commune": "Maincy",
+  "latitude": 48.565866,
+  "longitude": 2.714147
+ },
+ "chateau-de-versailles|versailles": {
+  "nom": "Château de Versailles",
+  "commune": "Versailles",
+  "latitude": 48.803841,
+  "longitude": 2.124646
+ },
+ "cirque-d-hiver-bouglione|paris": {
+  "nom": "Cirque d'Hiver Bouglione",
+  "commune": "Paris",
+  "latitude": 48.863124,
+  "longitude": 2.367275
+ },
+ "disneyland-paris|chessy": {
+  "nom": "Disneyland Paris",
+  "commune": "Chessy",
+  "latitude": 48.87232,
+  "longitude": 2.775542
+ },
+ "fondation-louis-vuitton|paris": {
+  "nom": "Fondation Louis Vuitton",
+  "commune": "Paris",
+  "latitude": 48.876658,
+  "longitude": 2.263354
+ },
+ "grand-palais|paris": {
+  "nom": "Grand Palais",
+  "commune": "Paris",
+  "latitude": 48.866161,
+  "longitude": 2.312223
+ },
+ "jardin-des-tuileries|paris": {
+  "nom": "Jardin des Tuileries",
+  "commune": "Paris",
+  "latitude": 48.863566,
+  "longitude": 2.326955
+ },
+ "l-olympia|paris": {
+  "nom": "L'Olympia",
+  "commune": "Paris",
+  "latitude": 48.87022,
+  "longitude": 2.328334
+ },
+ "la-seine-musicale|boulogne-billancourt": {
+  "nom": "La Seine Musicale",
+  "commune": "Boulogne-Billancourt",
+  "latitude": 48.824114,
+  "longitude": 2.232608
+ },
+ "maison-des-arts-de-creteil|creteil": {
+  "nom": "Maison des Arts de Créteil",
+  "commune": "Créteil",
+  "latitude": 48.77696,
+  "longitude": 2.454872
+ },
+ "musee-d-orsay|paris": {
+  "nom": "Musée d'Orsay",
+  "commune": "Paris",
+  "latitude": 48.859918,
+  "longitude": 2.326585
+ },
+ "musee-du-louvre|paris": {
+  "nom": "Musée du Louvre",
+  "commune": "Paris",
+  "latitude": 48.859383,
+  "longitude": 2.336568
+ },
+ "musee-du-quai-branly-jacques-chirac|paris": {
+  "nom": "Musée du quai Branly - Jacques Chirac",
+  "commune": "Paris",
+  "latitude": 48.860888,
+  "longitude": 2.297838
+ },
+ "opera-bastille|paris": {
+  "nom": "Opéra Bastille",
+  "commune": "Paris",
+  "latitude": 48.852376,
+  "longitude": 2.370225
+ },
+ "opera-de-massy|massy": {
+  "nom": "Opéra de Massy",
+  "commune": "Massy",
+  "latitude": 48.731764,
+  "longitude": 2.289592
+ },
+ "palais-garnier|paris": {
+  "nom": "Palais Garnier",
+  "commune": "Paris",
+  "latitude": 48.871968,
+  "longitude": 2.331604
+ },
+ "paris-expo-porte-de-versailles|paris": {
+  "nom": "Paris Expo Porte de Versailles",
+  "commune": "Paris",
+  "latitude": 48.83048,
+  "longitude": 2.287814
+ },
+ "parvis-de-l-hotel-de-ville|paris": {
+  "nom": "Parvis de l'Hôtel de Ville",
+  "commune": "Paris",
+  "latitude": 48.856687,
+  "longitude": 2.351572
+ },
+ "parvis-de-la-defense|puteaux": {
+  "nom": "Parvis de La Défense",
+  "commune": "Puteaux",
+  "latitude": 48.892106,
+  "longitude": 2.238144
+ },
+ "petit-palais|paris": {
+  "nom": "Petit Palais",
+  "commune": "Paris",
+  "latitude": 48.866074,
+  "longitude": 2.314324
+ },
+ "philharmonie-de-paris|paris": {
+  "nom": "Philharmonie de Paris",
+  "commune": "Paris",
+  "latitude": 48.889174,
+  "longitude": 2.393615
+ },
+ "place-de-l-abbe-pierre-de-porcaro|saint-germain-en-laye": {
+  "nom": "Place de l'Abbé-Pierre-de-Porcaro",
+  "commune": "Saint-Germain-en-Laye",
+  "latitude": 48.8979,
+  "longitude": 2.09356
+ },
+ "place-jean-jaures|montreuil": {
+  "nom": "Place Jean-Jaurès",
+  "commune": "Montreuil",
+  "latitude": 48.862377,
+  "longitude": 2.441025
+ },
+ "plenitude-arena|nanterre": {
+  "nom": "Plenitude Arena",
+  "commune": "Nanterre",
+  "latitude": 48.895666,
+  "longitude": 2.229626
+ },
+ "square-rene-viviani|paris": {
+  "nom": "Square René-Viviani",
+  "commune": "Paris",
+  "latitude": 48.851841,
+  "longitude": 2.347706
+ },
+ "stade-de-france|saint-denis": {
+  "nom": "Stade de France",
+  "commune": "Saint-Denis",
+  "latitude": 48.924473,
+  "longitude": 2.360133
+ },
+ "stade-jean-bouin|paris": {
+  "nom": "Stade Jean-Bouin",
+  "commune": "Paris",
+  "latitude": 48.843294,
+  "longitude": 2.252952
+ },
+ "stade-pierre-de-coubertin|paris": {
+  "nom": "Stade Pierre de Coubertin",
+  "commune": "Paris",
+  "latitude": 48.835525,
+  "longitude": 2.255607
+ },
+ "theatre-95|cergy": {
+  "nom": "Théâtre 95",
+  "commune": "Cergy",
+  "latitude": 49.03458,
+  "longitude": 2.078938
+ },
+ "theatre-des-champs-elysees|paris": {
+  "nom": "Théâtre des Champs-Elysées",
+  "commune": "Paris",
+  "latitude": 48.865788,
+  "longitude": 2.302974
+ },
+ "theatre-des-louvrais|pontoise": {
+  "nom": "Théâtre des Louvrais",
+  "commune": "Pontoise",
+  "latitude": 49.058437,
+  "longitude": 2.088916
+ },
+ "theatre-du-chatelet|paris": {
+  "nom": "Théâtre du Châtelet",
+  "commune": "Paris",
+  "latitude": 48.857614,
+  "longitude": 2.346758
+ },
+ "wow-safari-thoiry|thoiry": {
+  "nom": "WOW Safari Thoiry",
+  "commune": "Thoiry",
+  "latitude": 48.86375,
+  "longitude": 1.7961
+ },
+ "zenith-paris-la-villette|paris": {
+  "nom": "Zénith Paris - La Villette",
+  "commune": "Paris",
+  "latitude": 48.894205,
+  "longitude": 2.393229
+ }
+}

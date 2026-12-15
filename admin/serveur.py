@@ -25,7 +25,7 @@ CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sortie
 ZONES = ("paris", "petite_couronne", "grande_couronne")
 STATUTS = ("a_valider", "valide", "refuse")
 SIGNALEMENTS = ("sensible", "source_non_officielle", "info_incomplete", "doublon_possible",
-                "annule_ou_reporte")
+                "annule_ou_reporte", "sans_position")
 # Champs que l'administrateur peut corriger au moment de décider.
 CORRIGIBLES = ("titre", "categorie", "heure_debut", "heure_fin", "adresse", "prix_indicatif",
                "texte_fr")
@@ -193,7 +193,7 @@ def main() -> int:
         print("Définissez RIDESIGHT_DSN (voir README.md).")
         return 2
     with connexion() as cx:
-        cx.execute("select note_admin from journal_evenements limit 0")
+        cx.execute("select note_admin, latitude from journal_evenements limit 0")
     print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()
