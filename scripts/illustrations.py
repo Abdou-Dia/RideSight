@@ -3,6 +3,9 @@
   python scripts/illustrations.py proposer    # complète les lieux qui n'ont pas encore de photo proposée (ponctuel)
   python scripts/illustrations.py recentes    # cherche, pour chaque lieu publié, jusqu'à 3 photos prises depuis 2018
                                               # dans sa catégorie Commons (champ photos_recentes, reprenable)
+  python scripts/illustrations.py recentes --rapide      # idem sans la catégorie : deux fois moins d'appels
+  python scripts/illustrations.py recentes --completer   # reprend, avec la catégorie, les lieux qui ont
+                                                         # moins de 3 photos récentes
 
 La photo est celle que Wikidata désigne pour le lieu. Le script relève sur Commons l'auteur et la licence,
 et signale ce que l'administrateur doit regarder avant de la retenir :
@@ -181,14 +184,15 @@ def mots_du_lieu(lieu: dict[str, object]) -> set[str]:
     return (mots - GENERIQUES) or mots
 
 
-def recentes(lieu: dict[str, object], q: str, faits: dict[str, object]) -> list[dict[str, object]]:
+def recentes(lieu: dict[str, object], q: str, faits: dict[str, object],
+             categorie: bool = True) -> list[dict[str, object]]:
     """Photos récentes du lieu : celles que Commons dit le montrer (« dépeint »), à défaut celles de sa catégorie.
     Gardées : prises depuis 2018, en paysage, 1600 pixels de large au moins, dont le nom de fichier cite le lieu."""
     commun = {"prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1280,
               "iiextmetadatafilter": "LicenseShortName|LicenseUrl|Artist|DateTimeOriginal"}
     sources = [{"generator": "search", "gsrsearch": f"haswbstatement:P180={q} filew:>1599", "gsrnamespace": 6,
                 "gsrlimit": 50, "gsrsort": "create_timestamp_desc"}]
-    if faits.get("categorie"):
+    if categorie and faits.get("categorie"):
         sources.append({"generator": "categorymembers", "gcmtitle": "Category:" + str(faits["categorie"]),
                         "gcmtype": "file", "gcmlimit": 50, "gcmsort": "timestamp", "gcmdir": "desc"})
     mots, actuelle = mots_du_lieu(lieu), (lieu.get("illustration") or {}).get("fichier")  # type: ignore[union-attr]
@@ -221,14 +225,21 @@ def recentes(lieu: dict[str, object], q: str, faits: dict[str, object]) -> list[
     return choix[:CANDIDATES]
 
 
-def chercher_recentes(tous: dict[str, dict[str, object]]) -> None:
-    publies = {i.split(":")[1]: l for i, l in tous.items() if l["statut"] == "publie" and "photos_recentes" not in l}
+def chercher_recentes(tous: dict[str, dict[str, object]], mode: str = "") -> None:
+    """mode « --rapide » : sans la catégorie Commons (deux fois moins d'appels) ;
+    mode « --completer » : reprend avec la catégorie les lieux qui ont moins de 3 photos récentes."""
+    if mode == "--completer":
+        publies = {i.split(":")[1]: l for i, l in tous.items()
+                   if l["statut"] == "publie" and len(l.get("photos_recentes", [])) < CANDIDATES}  # type: ignore[arg-type]
+    else:
+        publies = {i.split(":")[1]: l for i, l in tous.items()
+                   if l["statut"] == "publie" and "photos_recentes" not in l}
     faits = wikidata(list(publies))
     n = trouves = 0
     for q, lieu in publies.items():
         f = faits.get(q)
         try:
-            lieu["photos_recentes"] = recentes(lieu, q, f) if f else []
+            lieu["photos_recentes"] = recentes(lieu, q, f, categorie=mode != "--rapide") if f else []
         except (KeyError, ValueError, TypeError, ZeroDivisionError) as e:
             # Métadonnées inattendues : le lieu sera repris au prochain passage.
             print(f"{lieu['nom']} : ignoré pour cette fois ({e!r})", flush=True)
@@ -245,12 +256,12 @@ def chercher_recentes(tous: dict[str, dict[str, object]]) -> None:
 
 
 def main() -> int:
-    if sys.argv[1:] == ["recentes"]:
+    if sys.argv[1:2] == ["recentes"] and sys.argv[2:] in ([], ["--rapide"], ["--completer"]):
         tous, erreurs = base.lire()
         if erreurs:
             print("lieux/base.jsonl invalide : lancez  python scripts/lieux.py verifier")
             return 1
-        chercher_recentes(tous)
+        chercher_recentes(tous, "".join(sys.argv[2:]))
         return 0
     if sys.argv[1:] != ["proposer"]:
         print(__doc__)
