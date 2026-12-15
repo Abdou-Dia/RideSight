@@ -78,8 +78,13 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   existants, dont le type correspond à une catégorie de l'application.
 - `python scripts/lieux.py extraire` complète le fichier sans toucher aux lieux déjà présents ;
   `verifier` le contrôle ; `importer` le charge en base (fait aussi par `demarrer.py`).
-- Chaque lieu arrive en « brouillon ». Il n'est diffusé (vue `lieux_diffuses`, migration 005) qu'une fois
-  publié dans la page « Lieux » de l'écran de validation. L'import ne modifie jamais un lieu publié ou masqué.
+- Un lieu n'est diffusé (vue `lieux_diffuses`, migration 005) qu'une fois publié. Le fichier porte une première
+  décision pour chaque lieu : 377 sont publiés (décision du 15/12/2026, sur délégation d'Abdou), 90 restent en
+  brouillon (lieux disparus ou non visibles depuis la rue, zones trop étendues, tours de bureaux de La Défense).
+  Toute décision prise dans la page « Lieux » de l'écran de validation l'emporte : l'import ne la modifie jamais.
+- Les textes français ont été rédigés pour l'application à partir des faits de Wikidata et de faits largement
+  connus ; ils n'ont pas été relus par un tiers. Les textes des autres langues sont encore les descriptions
+  brutes de Wikidata, en attendant l'étape de traduction.
 
 ## Écran de validation
 

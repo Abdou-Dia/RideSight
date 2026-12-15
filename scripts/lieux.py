@@ -121,7 +121,7 @@ SELECT ?item ?coord ?liens (GROUP_CONCAT(DISTINCT ?tl; separator="|") AS ?types)
         lot = " ".join("wd:" + q for q in ids[i:i + 150])
         langues = ", ".join(f'"{l}"' for l in LANGUES)
         for b in sparql(f"""
-SELECT ?item ?genre ?langue ?valeur WHERE {{
+SELECT ?item ?genre ?langue ?valeur ?insee WHERE {{
   VALUES ?item {{ {lot} }}
   {{ ?item rdfs:label ?valeur . BIND("nom" AS ?genre) }} UNION
   {{ ?item schema:description ?valeur . BIND("texte" AS ?genre) }} UNION
@@ -132,6 +132,9 @@ SELECT ?item ?genre ?langue ?valeur WHERE {{
             valeur, langue = b["valeur"]["value"].strip(), b["langue"]["value"]
             if genre == "commune":
                 lieu["commune"] = valeur
+                if b["insee"]["value"][:2] in ZONES:  # la commune officielle l'emporte sur le contour simplifié
+                    lieu["departement"] = b["insee"]["value"][:2]
+                    lieu["zone"] = ZONES[lieu["departement"]]
             else:
                 lieu["noms" if genre == "nom" else "textes"][langue] = valeur[:1].upper() + valeur[1:]  # type: ignore[index]
     lieux = []
@@ -158,8 +161,10 @@ def controler(lieu: dict[str, object]) -> list[str]:
     if ZONES.get(str(lieu["departement"])) != lieu["zone"]:
         erreurs.append("département hors Île-de-France ou zone incohérente")
     lat, lon = lieu["latitude"], lieu["longitude"]
-    if not isinstance(lat, float) or not isinstance(lon, float) or departement((lat, lon)) != lieu["departement"]:
-        erreurs.append("position incohérente avec le département")
+    # Les contours sont simplifiés : on exige seulement une position en Île-de-France. Le département
+    # vient de la commune officielle du lieu quand Wikidata la donne.
+    if not isinstance(lat, float) or not isinstance(lon, float) or departement((lat, lon)) is None:
+        erreurs.append("position hors Île-de-France")
     if not isinstance(lieu["rayon_m"], int) or not 50 <= lieu["rayon_m"] <= 3000:
         erreurs.append("rayon_m doit être un entier entre 50 et 3000")
     if lieu["statut"] not in STATUTS:
