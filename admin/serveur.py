@@ -1,0 +1,206 @@
+"""Écran de validation du journal d'événements RideSight (local).
+
+  python admin/serveur.py            # puis ouvrir http://127.0.0.1:8766
+
+Variables : RIDESIGHT_DSN (connexion PostgreSQL), RIDESIGHT_ADMIN_PORT (8766 par défaut).
+Le serveur n'écoute que sur ce PC (127.0.0.1). Il ne modifie que la table journal_evenements.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import date, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import psycopg
+from psycopg.rows import dict_row
+
+PORT = int(os.environ.get("RIDESIGHT_ADMIN_PORT", "8766"))
+PAGE = Path(__file__).with_name("index.html")
+CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sorties")
+ZONES = ("paris", "petite_couronne", "grande_couronne")
+STATUTS = ("a_valider", "valide", "refuse")
+SIGNALEMENTS = ("sensible", "source_non_officielle", "info_incomplete", "doublon_possible",
+                "annule_ou_reporte")
+# Champs que l'administrateur peut corriger au moment de décider.
+CORRIGIBLES = ("titre", "categorie", "heure_debut", "heure_fin", "adresse", "prix_indicatif",
+               "texte_fr")
+FACULTATIFS = ("heure_debut", "heure_fin", "adresse", "prix_indicatif")
+
+
+class Refus(Exception):
+    """Demande invalide : le message est renvoyé tel quel à l'écran."""
+
+
+def connexion() -> psycopg.Connection:
+    return psycopg.connect(os.environ["RIDESIGHT_DSN"], row_factory=dict_row)
+
+
+def lister(filtres: dict[str, str]) -> dict[str, object]:
+    ou, valeurs = ["true"], []
+    for champ, permis in (("statut", STATUTS), ("zone", ZONES), ("categorie", CATEGORIES)):
+        v = filtres.get(champ)
+        if v:
+            if v not in permis:
+                raise Refus(f"{champ} inconnu")
+            ou.append(f"{champ} = %s")
+            valeurs.append(v)
+    s = filtres.get("signalement")
+    if s == "aucun":
+        ou.append("signalements = '{}'")
+    elif s:
+        if s not in SIGNALEMENTS:
+            raise Refus("signalement inconnu")
+        ou.append("%s = any(signalements)")
+        valeurs.append(s)
+    q = (filtres.get("q") or "").strip()
+    if q:
+        ou.append("(titre ilike %s or lieu_nom ilike %s or commune ilike %s)")
+        valeurs += [f"%{q}%"] * 3
+    with connexion() as cx:
+        lignes = cx.execute(
+            f"select * from journal_evenements where {' and '.join(ou)} "
+            "order by ('annule_ou_reporte' = any(signalements)) desc, greatest(date_debut, current_date), "
+            "heure_debut nulls last, titre "
+            "limit 500", valeurs).fetchall()
+        compte = {r["statut"]: r["n"] for r in cx.execute(
+            "select statut, count(*) as n from journal_evenements group by statut")}
+    return {"lignes": lignes, "compte": {s: compte.get(s, 0) for s in STATUTS}}
+
+
+def decider(demande: dict[str, object]) -> dict[str, object]:
+    cle, statut = demande.get("cle"), demande.get("statut")
+    par = str(demande.get("par") or "").strip()
+    corrections = demande.get("corrections") or {}
+    if not isinstance(cle, str) or statut not in STATUTS or not isinstance(corrections, dict):
+        raise Refus("demande incomplète")
+    if statut != "a_valider" and not par:
+        raise Refus("indiquez votre nom avant de valider ou refuser")
+    if len(par) > 80:
+        raise Refus("nom trop long")
+    poses: list[str] = []
+    valeurs: list[object] = []
+    for champ, v in corrections.items():
+        if champ not in CORRIGIBLES:
+            raise Refus(f"le champ {champ} ne se corrige pas ici")
+        if isinstance(v, str):
+            v = v.strip()
+        if v in ("", None):
+            if champ not in FACULTATIFS:
+                raise Refus(f"{champ} ne peut pas être vide")
+            v = None
+        elif not isinstance(v, str):
+            raise Refus(f"{champ} invalide")
+        elif champ == "categorie" and v not in CATEGORIES:
+            raise Refus("catégorie inconnue")
+        elif champ in ("heure_debut", "heure_fin"):
+            try:
+                time.fromisoformat(v)
+            except ValueError:
+                raise Refus(f"{champ} : heure invalide (attendu HH:MM)") from None
+        elif champ == "texte_fr" and len(v) > 400:
+            raise Refus("le texte dépasse 400 caractères")
+        poses.append(f"{champ} = %s")
+        valeurs.append(v)
+    if statut == "a_valider":
+        if poses:
+            raise Refus("une correction s'enregistre avec une validation ou un refus")
+        poses += ["statut = 'a_valider'", "valide_par = null", "valide_le = null"]
+    else:
+        poses += ["statut = %s", "valide_par = %s", "valide_le = now()"]
+        valeurs += [statut, par]
+    with connexion() as cx:
+        ligne = cx.execute(
+            f"update journal_evenements set {', '.join(poses)} where cle = %s returning *",
+            [*valeurs, cle]).fetchone()
+    if ligne is None:
+        raise Refus("événement introuvable")
+    return ligne
+
+
+def en_json(o: object) -> str:
+    if isinstance(o, (date, time)):
+        return o.isoformat()[:5] if isinstance(o, time) else o.isoformat()
+    return str(o)
+
+
+class Requete(BaseHTTPRequestHandler):
+    server_version = "RideSightAdmin"
+
+    def _repondre(self, code: int, corps: bytes, genre: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", genre)
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'")
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def _json(self, code: int, objet: object) -> None:
+        self._repondre(code, json.dumps(objet, default=en_json, ensure_ascii=False).encode(),
+                       "application/json; charset=utf-8")
+
+    def _local(self) -> bool:
+        """Refuse une page d'un autre site qui viserait ce serveur local."""
+        permis = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+        origine = self.headers.get("Origin")
+        return self.headers.get("Host") in permis and (
+            origine is None or urlparse(origine).netloc in permis)
+
+    def do_GET(self) -> None:
+        url = urlparse(self.path)
+        if not self._local():
+            return self._json(403, {"erreur": "accès local seulement"})
+        try:
+            if url.path == "/":
+                return self._repondre(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            if url.path == "/api/evenements":
+                filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
+                return self._json(200, lister(filtres))
+            self._json(404, {"erreur": "page inconnue"})
+        except Refus as e:
+            self._json(400, {"erreur": str(e)})
+        except psycopg.Error as e:
+            self._json(500, {"erreur": f"base de données : {e}"})
+
+    def do_POST(self) -> None:
+        if not self._local() or self.headers.get("X-RideSight") != "1":
+            return self._json(403, {"erreur": "accès local seulement"})
+        try:
+            if urlparse(self.path).path != "/api/decision":
+                return self._json(404, {"erreur": "page inconnue"})
+            taille = int(self.headers.get("Content-Length") or 0)
+            if taille > 20000:
+                raise Refus("demande trop longue")
+            self._json(200, decider(json.loads(self.rfile.read(taille))))
+        except (Refus, json.JSONDecodeError) as e:
+            self._json(400, {"erreur": str(e)})
+        except psycopg.Error as e:
+            self._json(500, {"erreur": f"base de données : {e}"})
+
+    def log_message(self, *_: object) -> None:
+        pass
+
+
+def main() -> int:
+    if not os.environ.get("RIDESIGHT_DSN"):
+        print("Définissez RIDESIGHT_DSN (voir README.md).")
+        return 2
+    with connexion() as cx:
+        cx.execute("select note_admin from journal_evenements limit 0")
+    print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
+    try:
+        ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -24,3 +24,26 @@ $env:RIDESIGHT_DSN = "host=localhost dbname=ridesight user=postgres password=...
 python scripts/journal.py verifier    # contrôle les fichiers
 python scripts/journal.py importer    # charge les nouveaux événements dans la base
 ```
+
+## Écran de validation
+
+Une page locale pour relire le journal : valider, refuser ou corriger chaque événement.
+Rien n'est montré aux passagers tant qu'une ligne n'est pas validée.
+
+Prérequis : la base locale ci-dessus, avec les migrations 001 et 002 et un import du journal.
+
+```powershell
+pip install "psycopg[binary]"
+$env:RIDESIGHT_DSN = "host=localhost port=5432 user=postgres password=... dbname=ridesight"
+python admin/serveur.py
+```
+
+Puis ouvrir http://127.0.0.1:8766 dans le navigateur (port modifiable avec `RIDESIGHT_ADMIN_PORT`).
+
+- Saisir son nom dans « Validé par » : il est enregistré avec chaque décision.
+- « Corriger » ouvre le titre, la catégorie, les heures, l'adresse, le prix et le texte ; la correction est enregistrée avec la validation.
+- Les lignes signalées « annulé ou reporté » arrivent en tête, avec la note du relevé.
+- « Remettre à valider » annule une décision.
+
+Limites : la page ne répond que sur ce PC (127.0.0.1) et n'a pas de connexion par mot de passe.
+Elle sera remplacée par le back-office avec comptes lors du passage sur Supabase.
