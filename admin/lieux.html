@@ -120,7 +120,7 @@ function carte(x) {
 
 function photo(x, a) {
   const i = x.illustration, bloc = el('div', { className: 'photo' }), cote = el('div');
-  const vignette = i.url.replace('/1280px-', '/500px-');
+  const vignette = i.url.replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/').replace('/1280px-', '/500px-');
   bloc.append(el('a', { href: i.page, target: '_blank', rel: 'noopener noreferrer' }, el('img', { src: vignette, loading: 'lazy', alt: 'Photo proposée : ' + x.nom })));
   const p = el('div', { className: 'pastilles' });
   p.append(el('span', { className: 'pastille' + (x.illustration_statut === 'proposee' ? ' moyen' : ''), textContent: ETATS_PHOTO[x.illustration_statut] }));

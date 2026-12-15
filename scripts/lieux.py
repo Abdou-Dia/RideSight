@@ -186,7 +186,7 @@ def controler(lieu: dict[str, object]) -> list[str]:
     photo = lieu.get("illustration")
     if photo is not None and not (
             isinstance(photo, dict) and set(photo) == set(PHOTO) and photo["licence"]
-            and str(photo["url"]).startswith(("https://upload.wikimedia.org/", "https://thumb.wikimedia.org/"))
+            and str(photo["url"]).startswith("https://upload.wikimedia.org/")
             and str(photo["page"]).startswith("https://commons.wikimedia.org/wiki/File:")
             and isinstance(photo["signalements"], list)):
         erreurs.append("illustration invalide")

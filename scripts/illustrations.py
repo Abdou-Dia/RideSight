@@ -108,7 +108,9 @@ def fiche(fichier: str, info: dict, lieu: dict[str, object], faits: dict[str, ob
         signalements.append("portrait")
     if not auteur or auteur.lower() in ("unknown", "unknown author", "anonymous", "inconnu"):
         signalements.append("auteur_inconnu")
-    return {"fichier": fichier, "url": str(info.get("thumburl") or info["url"]).split("?")[0],
+    return {"fichier": fichier, "url": str(info.get("thumburl") or info["url"]).split("?")[0]
+            # Commons renvoie parfois l'hôte thumb.wikimedia.org, qui ne sert pas les images.
+            .replace("https://thumb.wikimedia.org/", "https://upload.wikimedia.org/"),
             "page": str(info["descriptionurl"]), "auteur": auteur, "licence": licence,
             "licence_url": meta.get("LicenseUrl", ""), "largeur": info.get("thumbwidth") or info["width"],
             "hauteur": info.get("thumbheight") or info["height"],
