@@ -100,6 +100,11 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   l'architecte est mort depuis moins de 70 ans ne peut pas servir à un usage commercial sans son accord ;
   signalement calculé d'après les dates de Wikidata, donc approximatif), image du domaine public (souvent une
   image d'époque), petite image, format portrait, auteur inconnu, licence à vérifier.
+- `python scripts/illustrations.py recentes` cherche, pour chaque lieu publié, jusqu'à trois photos prises depuis
+  2018 (champ `photos_recentes`, migration 008) : d'abord celles que Commons dit montrer le lieu, à défaut celles
+  de sa catégorie. Ne sont gardées que les photos en paysage, d'au moins 1600 pixels de large, dont le nom de
+  fichier cite le lieu et n'annonce pas autre chose (intérieur, détail, foule, manifestation…). Dans la page
+  « Lieux », « Prendre celle-ci » remplace la photo du lieu par la photo récente choisie, qui est alors retenue.
 - Le fichier peut porter la décision (`illustration_statut` : retenue ou ecartee) ; elle ne s'applique qu'aux
   photos encore à décider en base. 193 photos sans signalement de lieux publiés sont retenues (décision du
   15/12/2026, sur délégation d'Abdou) ; les autres restent à décider.

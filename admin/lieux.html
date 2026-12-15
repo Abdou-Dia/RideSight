@@ -11,6 +11,12 @@
   .photo { margin-top: 12px; display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
   .photo img { width: 220px; height: 140px; object-fit: cover; border-radius: 8px; background: #0001; }
   .photo .ligne { margin-top: 8px; gap: 8px; }
+  .recentes { margin-top: 12px; }
+  .recentes > .mu { font-weight: 600; }
+  .recentes .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 6px; }
+  .recentes img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; background: #0001; }
+  .recentes .grille > div { min-width: 0; font-size: 12px; }
+  .recentes .actuelle { outline: 3px solid var(--ok); outline-offset: 2px; border-radius: 8px; }
   @media (max-width: 640px) { .photo { grid-template-columns: 1fr; } .photo img { width: 100%; height: auto; } }
   .photo > *, article > div { min-width: 0; }
   .photo a { overflow-wrap: anywhere; }
@@ -28,7 +34,7 @@
   <div class="ligne" style="margin-top:12px">
     <select id="zone" aria-label="Zone"><option value="">Toutes les zones</option><option value="paris">Paris</option><option value="petite_couronne">Petite couronne</option><option value="grande_couronne">Grande couronne</option></select>
     <select id="categorie" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
-    <select id="photo" aria-label="Photo" style="max-width:100%"><option value="">Toutes les photos</option><option value="sans_signalement">Photo à décider, sans signalement</option><option value="a_verifier">Photo à décider, à vérifier</option><option value="retenue">Photo retenue</option><option value="ecartee">Photo écartée</option><option value="aucune">Sans photo</option></select>
+    <select id="photo" aria-label="Photo" style="max-width:100%"><option value="">Toutes les photos</option><option value="sans_signalement">Photo à décider, sans signalement</option><option value="a_verifier">Photo à décider, à vérifier</option><option value="retenue">Photo retenue</option><option value="ecartee">Photo écartée</option><option value="aucune">Sans photo</option><option value="recentes">Avec photos récentes proposées</option></select>
     <input id="q" type="search" placeholder="Nom ou commune" aria-label="Recherche" style="flex:1;min-width:200px">
     <span class="mu" id="nombre"></span>
   </div>
@@ -97,6 +103,7 @@ function carte(x) {
   for (const l of LANGUES.slice(1)) if (x.noms[l] || x.textes[l]) autres.append(el('b', { textContent: l.toUpperCase() }), el('span', { textContent: [x.noms[l], x.textes[l]].filter(Boolean).join(' — ') }));
   if (autres.children.length) corps.append(autres);
   if (x.illustration) corps.append(photo(x, a));
+  if (x.photos_recentes && x.photos_recentes.length) corps.append(recentes(x, a));
   const source = el('p', { className: 'mu' }, 'Source : ');
   source.append(/^https:\/\//.test(x.source_url) ? el('a', { href: x.source_url, target: '_blank', rel: 'noopener noreferrer', textContent: x.source_nom }) : x.source_nom);
   const plan = `https://www.openstreetmap.org/?mlat=${x.latitude}&mlon=${x.longitude}#map=16/${x.latitude}/${x.longitude}`;
@@ -134,12 +141,36 @@ function photo(x, a) {
   bloc.append(cote);
   return bloc;
 }
+function recentes(x, a) {
+  const bloc = el('div', { className: 'recentes' }, el('div', { className: 'mu', textContent: 'Photos récentes proposées (Wikimedia Commons)' }));
+  const grille = el('div', { className: 'grille' });
+  for (const r of x.photos_recentes) {
+    const choisie = x.illustration && x.illustration.fichier === r.fichier;
+    const c = el('div');
+    const lien = el('a', { href: r.page, target: '_blank', rel: 'noopener noreferrer' }, el('img', { src: r.url.replace('/1280px-', '/500px-'), loading: 'lazy', alt: 'Photo récente : ' + x.nom }));
+    if (choisie) lien.className = 'actuelle';
+    c.append(lien, el('div', { className: 'mu', textContent: 'Prise en ' + r.prise_le + ' · ' + credit(r) }));
+    const p = el('div', { className: 'pastilles' });
+    for (const s of r.signalements) p.append(el('span', { className: 'pastille moyen', textContent: ALERTES_PHOTO[s] || s }));
+    if (p.children.length) c.append(p);
+    if (choisie) c.append(el('div', { className: 'pastille', style: 'display:inline-block;margin-top:6px', textContent: 'Photo actuelle du lieu' }));
+    else {
+      const b = el('button', { type: 'button', className: 'valider', textContent: 'Prendre celle-ci', style: 'margin-top:6px' });
+      b.onclick = () => deciderPhoto(x, 'retenue', a, r.fichier);
+      c.append(b);
+    }
+    grille.append(c);
+  }
+  bloc.append(grille);
+  return bloc;
+}
+
 const credit = i => 'Photo : ' + [i.auteur, 'Wikimedia Commons', i.licence === 'Public domain' ? 'domaine public' : i.licence].filter(Boolean).join(' · ');
 
-async function deciderPhoto(x, nouveau, a) {
+async function deciderPhoto(x, nouveau, a, fichier) {
   a.querySelectorAll('button').forEach(b => b.disabled = true);
   try {
-    const r = await fetch('/api/photo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify({ id: x.id, statut: nouveau }) });
+    const r = await fetch('/api/photo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify(fichier ? { id: x.id, statut: nouveau, fichier } : { id: x.id, statut: nouveau }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.erreur);
     dire(ETATS_PHOTO[nouveau] + ' : ' + d.nom);

@@ -28,7 +28,7 @@ STATUTS_LIEUX = ("brouillon", "publie", "masque")
 PHOTOS = {"a_decider": "illustration_statut = 'proposee'", "a_verifier": "illustration_statut = 'proposee' and illustration->'signalements' <> '[]'::jsonb",
           "sans_signalement": "illustration_statut = 'proposee' and illustration->'signalements' = '[]'::jsonb",
           "retenue": "illustration_statut = 'retenue'", "ecartee": "illustration_statut = 'ecartee'",
-          "aucune": "illustration is null"}
+          "aucune": "illustration is null", "recentes": "photos_recentes <> '[]'::jsonb"}
 CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sorties")
 ZONES = ("paris", "petite_couronne", "grande_couronne")
 STATUTS = ("a_valider", "valide", "refuse")
@@ -179,7 +179,20 @@ def decider_photo(demande: dict[str, object]) -> dict[str, object]:
     ident, statut = demande.get("id"), demande.get("statut")
     if not isinstance(ident, str) or statut not in ("proposee", "retenue", "ecartee"):
         raise Refus("demande incomplète")
+    fichier = demande.get("fichier")
     with connexion() as cx:
+        if fichier is not None:
+            # Choisir une photo récente : elle remplace la photo du lieu et elle est retenue.
+            if not isinstance(fichier, str) or statut != "retenue":
+                raise Refus("demande incomplète")
+            ligne = cx.execute(
+                "update lieux set illustration = (select e from jsonb_array_elements(photos_recentes) e "
+                "where e->>'fichier' = %s limit 1), illustration_statut = 'retenue' where id = %s and exists "
+                "(select 1 from jsonb_array_elements(photos_recentes) e where e->>'fichier' = %s) returning *",
+                [fichier, ident, fichier]).fetchone()
+            if ligne is None:
+                raise Refus("photo récente introuvable pour ce lieu")
+            return ligne
         ligne = cx.execute("update lieux set illustration_statut = %s where id = %s and illustration is not null "
                            "returning *", [statut, ident]).fetchone()
     if ligne is None:
@@ -329,7 +342,7 @@ def main() -> int:
         return 2
     with connexion() as cx:
         cx.execute("select note_admin, latitude, mis_en_avant from journal_evenements limit 0")
-        cx.execute("select rayon_m, illustration_statut from lieux limit 0")
+        cx.execute("select rayon_m, illustration_statut, photos_recentes from lieux limit 0")
     print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()

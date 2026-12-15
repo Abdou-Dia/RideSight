@@ -153,7 +153,7 @@ SELECT ?item ?genre ?langue ?valeur ?insee WHERE {{
 
 def controler(lieu: dict[str, object]) -> list[str]:
     erreurs = [f"champ manquant : {c}" for c in OBLIGATOIRES if lieu.get(c) in (None, "")]
-    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS) - {"illustration", "illustration_statut"}
+    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS) - {"illustration", "illustration_statut", "photos_recentes"}
     if inconnus:
         erreurs.append(f"champs inconnus : {sorted(inconnus)}")
     if erreurs:
@@ -190,6 +190,11 @@ def controler(lieu: dict[str, object]) -> list[str]:
             and str(photo["page"]).startswith("https://commons.wikimedia.org/wiki/File:")
             and isinstance(photo["signalements"], list)):
         erreurs.append("illustration invalide")
+    recentes = lieu.get("photos_recentes", [])
+    if not isinstance(recentes, list) or not all(
+            isinstance(r, dict) and set(r) == {*PHOTO, "prise_le"}
+            and str(r["url"]).startswith("https://upload.wikimedia.org/") for r in recentes):
+        erreurs.append("photos_recentes invalide")
     if lieu.get("illustration_statut") not in (None, "proposee", "retenue", "ecartee") or (
             "illustration_statut" in lieu and photo is None):
         erreurs.append("illustration_statut invalide ou sans photo")
@@ -236,6 +241,8 @@ def importer(lieux: dict[str, dict[str, object]]) -> None:
             p = lieu.get("illustration")
             cx.execute(photo, [Jsonb(p) if p else None, lieu.get("illustration_statut", "proposee") if p else None,
                                lieu["id"]])
+            cx.execute("update lieux set photos_recentes = %s where id = %s",
+                       [Jsonb(lieu.get("photos_recentes", [])), lieu["id"]])
     print(f"{len(lieux)} lieux envoyés (les décisions déjà prises dans l'écran de validation sont conservées)")
 
 
