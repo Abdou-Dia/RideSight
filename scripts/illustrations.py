@@ -144,7 +144,10 @@ HORS_SUJET = re.compile(r"int[ée]rieur|interior|inside|innen|plaque|d[ée]tail|
                         r"exposition|exhibition|ausstellung|nef\b|nave|crypt|choeur|chœur|choir|plafond|ceiling|"
                         r"escalier|stair|salle|room|vitrine|showcase|panneau|sign\b|poster|affiche|ticket|"
                         r"concert|match|spectacle|show\b|portrait|selfie|people|foule|crowd|touris|cycli|manif|protest|"
-                        r"ukraine|marche pour|march\b|mona.lisa|joconde|gr[eè]ve|strike|police", re.I)
+                        r"ukraine|marche pour|march\b|mona.lisa|joconde|gr[eè]ve|strike|police|hall\b|amphi|toilet|"
+                        r"fountain at|festival|olymp|paralymp|\bjo\b|\bvs\b|series|archery|\bgare\b|tgv|train|"
+                        r"\bbus\b|arr[eê]t|lidar|travaux|covid|faksimile|psalter|noche|interne|crois[ée]e|"
+                        r"transept|flag|\bman\b|woman|\bpsg\b|barca|parcage|lüftung|air vents|closed", re.I)
 DEPUIS = 2018
 CANDIDATES = 3
 
@@ -227,7 +230,7 @@ def chercher_recentes(tous: dict[str, dict[str, object]]) -> None:
         lieu["photos_recentes"] = recentes(lieu, q, f) if f else []
         trouves += bool(lieu["photos_recentes"])
         n += 1
-        if n % 25 == 0:
+        if n % 10 == 0:
             base.FICHIER.write_text("".join(json.dumps(l, ensure_ascii=False) + "\n" for l in tous.values()),
                                     encoding="utf-8")
             print(f"{n}/{len(publies)} lieux parcourus, {trouves} avec des photos récentes", flush=True)
