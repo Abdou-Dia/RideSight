@@ -2,14 +2,14 @@
 
   python demarrer.py
 
-Demande le mot de passe PostgreSQL (utilisateur postgres), crée la base « ridesight » si elle
+Demande une fois le mot de passe PostgreSQL (utilisateur postgres) et le garde dans le fichier
+local « .env » de ce dossier (jamais envoyé sur GitHub), crée la base « ridesight » si elle
 n'existe pas, applique les migrations, importe le journal puis lance l'écran de validation.
 Peut être relancé chaque jour : rien n'est écrasé. N'a pas besoin de la commande psql.
 """
 
 from __future__ import annotations
 
-import getpass
 import os
 import runpy
 import sys
@@ -31,8 +31,21 @@ def main() -> int:
     import journal
 
     dsn = os.environ.get("RIDESIGHT_DSN")
-    if not dsn or "VOTRE_MOT_DE_PASSE" in dsn:
-        mdp = getpass.getpass("Mot de passe PostgreSQL de l'utilisateur postgres (la saisie reste invisible) : ")
+    if dsn and "VOTRE_MOT_DE_PASSE" in dsn:
+        dsn = None
+    garde = RACINE / ".env"
+    mdp = None
+    if not dsn and garde.exists():
+        for ligne in garde.read_text(encoding="utf-8").splitlines():
+            if ligne.startswith("RIDESIGHT_MDP="):
+                mdp = ligne.split("=", 1)[1]
+    a_garder = False
+    if not dsn:
+        if not mdp:
+            print("Le mot de passe est celui de PostgreSQL sur ce PC (ligne RE_POSTGRES_MDP du fichier .env")
+            print("du projet ride-executive-societe-4.0). Il s'affiche pendant la saisie.")
+            mdp = input("Mot de passe PostgreSQL de l'utilisateur postgres, puis Entrée : ").strip()
+            a_garder = True
         dsn = make_conninfo(host="localhost", port=os.environ.get("PGPORT", "5432"), user="postgres",
                             password=mdp, dbname="ridesight")
     base = conninfo_to_dict(dsn).get("dbname", "ridesight")
@@ -45,6 +58,8 @@ def main() -> int:
         texte = str(e).lower()
         if "authentifi" in texte or "authenticat" in texte or "password" in texte:
             print("Mot de passe refusé par PostgreSQL. Relancez la commande et réessayez.")
+            if garde.exists() and not a_garder:
+                print(f"(Le mot de passe gardé dans {garde} n'est plus bon : supprimez ce fichier.)")
         else:
             print("PostgreSQL ne répond pas sur ce PC (service arrêté ou autre port ?).")
             print(str(e).splitlines()[0])
@@ -52,6 +67,9 @@ def main() -> int:
     with psycopg.connect(dsn, autocommit=True) as cx:
         for fichier in sorted((RACINE / "supabase" / "migrations").glob("*.sql")):
             cx.execute(fichier.read_text(encoding="utf-8"))
+    if a_garder:
+        garde.write_text(f"RIDESIGHT_MDP={mdp}\n", encoding="utf-8")
+        print("Mot de passe accepté et gardé dans le fichier .env de ce dossier : il ne sera plus demandé.")
     print("Base à jour.")
 
     os.environ["RIDESIGHT_DSN"] = dsn
