@@ -5,8 +5,9 @@
   python scripts/lieux.py importer    # charge dans PostgreSQL (variable RIDESIGHT_DSN)
 
 Source : Wikidata (licence CC0, aucune obligation). Aucune photo n'est reprise.
-Chaque lieu arrive au statut « brouillon » : rien n'est montré au passager avant publication par
-l'administrateur. L'import n'écrase jamais un lieu déjà publié ou masqué.
+Rien n'est montré au passager avant publication. Le fichier peut porter une décision (statut
+« publie » ou « masque », avec son auteur et sa date) ; elle ne s'applique qu'aux lieux encore en
+brouillon dans la base : l'import n'écrase jamais une décision prise dans l'écran de validation.
 """
 
 from __future__ import annotations
@@ -58,7 +59,7 @@ ECARTES = ("détruit", "station", "gare", "commune", "canton", "arrondissement",
            "en construction", "pont métro", "club de striptease", "cérémonie", "troupe")
 OBLIGATOIRES = ("id", "nom", "categorie", "latitude", "longitude", "departement", "zone", "rayon_m",
                 "notoriete", "noms", "textes", "source_nom", "source_url", "statut", "releve_le")
-FACULTATIFS = ("commune",)
+FACULTATIFS = ("commune", "decide_par", "decide_le")
 STATUTS = ("brouillon", "publie", "masque")
 
 
@@ -161,8 +162,12 @@ def controler(lieu: dict[str, object]) -> list[str]:
         erreurs.append("position incohérente avec le département")
     if not isinstance(lieu["rayon_m"], int) or not 50 <= lieu["rayon_m"] <= 3000:
         erreurs.append("rayon_m doit être un entier entre 50 et 3000")
-    if lieu["statut"] != "brouillon":
-        erreurs.append("le fichier n'écrit que le statut brouillon")
+    if lieu["statut"] not in STATUTS:
+        erreurs.append(f"statut inconnu : {lieu['statut']}")
+    elif (lieu["statut"] != "brouillon") != bool(lieu.get("decide_par") and lieu.get("decide_le")):
+        erreurs.append("une décision porte decide_par et decide_le ; un brouillon n'en porte pas")
+    if not 1 <= len(str(lieu["textes"].get("fr", "x") if isinstance(lieu["textes"], dict) else "x")) <= 400:
+        erreurs.append("texte français vide ou de plus de 400 caractères")
     for champ in ("noms", "textes"):
         v = lieu[champ]
         if not isinstance(v, dict) or set(v) - set(LANGUES) or not all(isinstance(t, str) and t for t in v.values()):
@@ -199,15 +204,15 @@ def importer(lieux: dict[str, dict[str, object]]) -> None:
     from psycopg.types.json import Jsonb
 
     colonnes = [*OBLIGATOIRES, *FACULTATIFS]
-    # Un lieu encore en brouillon suit le fichier ; un lieu publié ou masqué n'est plus touché.
+    # Un lieu encore en brouillon suit le fichier, décision comprise ; un lieu déjà décidé en base n'est plus touché.
     sql = (f"insert into lieux as l ({', '.join(colonnes)}) values ({', '.join(['%s'] * len(colonnes))}) "
            "on conflict (id) do update set "
            + ", ".join(f"{c} = case when l.statut = 'brouillon' then excluded.{c} else l.{c} end"
-                       for c in colonnes if c not in ("id", "statut")))
+                       for c in colonnes if c != "id"))
     with psycopg.connect(os.environ["RIDESIGHT_DSN"]) as cx:
         for lieu in lieux.values():
             cx.execute(sql, [Jsonb(lieu[c]) if c in ("noms", "textes") else lieu.get(c) for c in colonnes])
-    print(f"{len(lieux)} lieux envoyés (les lieux déjà publiés ou masqués ne sont pas modifiés)")
+    print(f"{len(lieux)} lieux envoyés (les décisions déjà prises dans l'écran de validation sont conservées)")
 
 
 def main() -> int:
