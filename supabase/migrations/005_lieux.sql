@@ -24,8 +24,13 @@ create table if not exists lieux (
 create index if not exists lieux_statut on lieux (statut);
 
 -- Ce que la tablette télécharge. « langues_completes » dit si les cinq langues existent.
-create or replace view lieux_diffuses as
+-- Créée seulement si elle manque : la migration 006 lui ajoute la photo.
+do $$ begin
+  if to_regclass('lieux_diffuses') is null then
+    execute 'create view lieux_diffuses as
 select id, nom, categorie, latitude, longitude, commune, departement, zone, rayon_m, notoriete, noms, textes,
-       source_nom, (textes ?& array['fr','en','es','it','de']) as langues_completes
+       source_nom, (textes ?& array[''fr'',''en'',''es'',''it'',''de'']) as langues_completes
 from lieux
-where statut = 'publie';
+where statut = ''publie''';
+  end if;
+end $$;

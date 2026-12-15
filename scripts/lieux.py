@@ -4,7 +4,8 @@
   python scripts/lieux.py verifier    # contrôle lieux/base.jsonl
   python scripts/lieux.py importer    # charge dans PostgreSQL (variable RIDESIGHT_DSN)
 
-Source : Wikidata (licence CC0, aucune obligation). Aucune photo n'est reprise.
+Source : Wikidata (licence CC0, aucune obligation). Les photos proposées viennent de
+scripts/illustrations.py.
 Rien n'est montré au passager avant publication. Le fichier peut porter une décision (statut
 « publie » ou « masque », avec son auteur et sa date) ; elle ne s'applique qu'aux lieux encore en
 brouillon dans la base : l'import n'écrase jamais une décision prise dans l'écran de validation.
@@ -60,6 +61,7 @@ ECARTES = ("détruit", "station", "gare", "commune", "canton", "arrondissement",
 OBLIGATOIRES = ("id", "nom", "categorie", "latitude", "longitude", "departement", "zone", "rayon_m",
                 "notoriete", "noms", "textes", "source_nom", "source_url", "statut", "releve_le")
 FACULTATIFS = ("commune", "decide_par", "decide_le")
+PHOTO = ("fichier", "url", "page", "auteur", "licence", "licence_url", "largeur", "hauteur", "signalements")
 STATUTS = ("brouillon", "publie", "masque")
 
 
@@ -151,7 +153,7 @@ SELECT ?item ?genre ?langue ?valeur ?insee WHERE {{
 
 def controler(lieu: dict[str, object]) -> list[str]:
     erreurs = [f"champ manquant : {c}" for c in OBLIGATOIRES if lieu.get(c) in (None, "")]
-    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS)
+    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS) - {"illustration"}
     if inconnus:
         erreurs.append(f"champs inconnus : {sorted(inconnus)}")
     if erreurs:
@@ -181,6 +183,13 @@ def controler(lieu: dict[str, object]) -> list[str]:
         erreurs.append("nom différent du nom français")
     if not str(lieu["source_url"]).startswith("https://"):
         erreurs.append("source_url doit commencer par https://")
+    photo = lieu.get("illustration")
+    if photo is not None and not (
+            isinstance(photo, dict) and set(photo) == set(PHOTO) and photo["licence"]
+            and str(photo["url"]).startswith(("https://upload.wikimedia.org/", "https://thumb.wikimedia.org/"))
+            and str(photo["page"]).startswith("https://commons.wikimedia.org/wiki/File:")
+            and isinstance(photo["signalements"], list)):
+        erreurs.append("illustration invalide")
     return erreurs
 
 
@@ -214,9 +223,15 @@ def importer(lieux: dict[str, dict[str, object]]) -> None:
            "on conflict (id) do update set "
            + ", ".join(f"{c} = case when l.statut = 'brouillon' then excluded.{c} else l.{c} end"
                        for c in colonnes if c != "id"))
+    # La photo proposée suit le fichier tant que l'administrateur ne l'a ni retenue ni écartée.
+    photo = ("update lieux set illustration = %s, illustration_statut = %s "
+             "where id = %s and illustration_statut is distinct from 'retenue' "
+             "and illustration_statut is distinct from 'ecartee'")
     with psycopg.connect(os.environ["RIDESIGHT_DSN"]) as cx:
         for lieu in lieux.values():
             cx.execute(sql, [Jsonb(lieu[c]) if c in ("noms", "textes") else lieu.get(c) for c in colonnes])
+            p = lieu.get("illustration")
+            cx.execute(photo, [Jsonb(p) if p else None, "proposee" if p else None, lieu["id"]])
     print(f"{len(lieux)} lieux envoyés (les décisions déjà prises dans l'écran de validation sont conservées)")
 
 

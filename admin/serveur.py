@@ -25,6 +25,10 @@ PAGE_LIEUX = Path(__file__).with_name("lieux.html")
 CATEGORIES_LIEUX = ("musee", "chateau", "culte", "spectacle", "sport", "loisirs", "jardin", "pont", "monument",
                     "place", "quartier", "architecture")
 STATUTS_LIEUX = ("brouillon", "publie", "masque")
+PHOTOS = {"a_decider": "illustration_statut = 'proposee'", "a_verifier": "illustration_statut = 'proposee' and illustration->'signalements' <> '[]'::jsonb",
+          "sans_signalement": "illustration_statut = 'proposee' and illustration->'signalements' = '[]'::jsonb",
+          "retenue": "illustration_statut = 'retenue'", "ecartee": "illustration_statut = 'ecartee'",
+          "aucune": "illustration is null"}
 CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sorties")
 ZONES = ("paris", "petite_couronne", "grande_couronne")
 STATUTS = ("a_valider", "valide", "refuse")
@@ -156,6 +160,10 @@ def lister_lieux(filtres: dict[str, str]) -> dict[str, object]:
                 raise Refus(f"{champ} inconnue")
             ou.append(f"{champ} = %s")
             valeurs.append(filtres[champ])
+    if filtres.get("photo"):
+        if filtres["photo"] not in PHOTOS:
+            raise Refus("filtre photo inconnu")
+        ou.append(PHOTOS[filtres["photo"]])
     q = (filtres.get("q") or "").strip()
     if q:
         ou.append("(nom ilike %s or commune ilike %s)")
@@ -165,6 +173,18 @@ def lister_lieux(filtres: dict[str, str]) -> dict[str, object]:
                             "order by notoriete desc, nom limit 600", valeurs).fetchall()
         compte = {r["statut"]: r["n"] for r in cx.execute("select statut, count(*) as n from lieux group by statut")}
     return {"lignes": lignes, "compte": {s: compte.get(s, 0) for s in STATUTS_LIEUX}}
+
+
+def decider_photo(demande: dict[str, object]) -> dict[str, object]:
+    ident, statut = demande.get("id"), demande.get("statut")
+    if not isinstance(ident, str) or statut not in ("proposee", "retenue", "ecartee"):
+        raise Refus("demande incomplète")
+    with connexion() as cx:
+        ligne = cx.execute("update lieux set illustration_statut = %s where id = %s and illustration is not null "
+                           "returning *", [statut, ident]).fetchone()
+    if ligne is None:
+        raise Refus("lieu introuvable ou sans photo")
+    return ligne
 
 
 def decider_lieu(demande: dict[str, object]) -> dict[str, object]:
@@ -281,7 +301,8 @@ class Requete(BaseHTTPRequestHandler):
             return self._json(403, {"erreur": "accès local seulement"})
         try:
             chemin = urlparse(self.path).path
-            actions = {"/api/decision": decider, "/api/mise-en-avant": mettre_en_avant, "/api/lieu": decider_lieu}
+            actions = {"/api/decision": decider, "/api/mise-en-avant": mettre_en_avant, "/api/lieu": decider_lieu,
+                       "/api/photo": decider_photo}
             if chemin not in actions:
                 return self._json(404, {"erreur": "page inconnue"})
             taille = int(self.headers.get("Content-Length") or 0)
@@ -306,7 +327,7 @@ def main() -> int:
         return 2
     with connexion() as cx:
         cx.execute("select note_admin, latitude, mis_en_avant from journal_evenements limit 0")
-        cx.execute("select rayon_m from lieux limit 0")
+        cx.execute("select rayon_m, illustration_statut from lieux limit 0")
     print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()

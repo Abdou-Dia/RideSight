@@ -8,6 +8,12 @@
   form { grid-template-columns: 2fr 1fr 130px; }
   .langues { display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; margin-top: 10px; font-size: 13px; color: var(--mu); }
   .langues b { color: var(--tx); }
+  .photo { margin-top: 12px; display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
+  .photo img { width: 220px; height: 140px; object-fit: cover; border-radius: 8px; background: #0001; }
+  .photo .ligne { margin-top: 8px; gap: 8px; }
+  @media (max-width: 640px) { .photo { grid-template-columns: 1fr; } .photo img { width: 100%; height: auto; } }
+  .photo > *, article > div { min-width: 0; }
+  .photo a { overflow-wrap: anywhere; }
 </style>
 
 <header>
@@ -22,6 +28,7 @@
   <div class="ligne" style="margin-top:12px">
     <select id="zone" aria-label="Zone"><option value="">Toutes les zones</option><option value="paris">Paris</option><option value="petite_couronne">Petite couronne</option><option value="grande_couronne">Grande couronne</option></select>
     <select id="categorie" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+    <select id="photo" aria-label="Photo" style="max-width:100%"><option value="">Toutes les photos</option><option value="sans_signalement">Photo à décider, sans signalement</option><option value="a_verifier">Photo à décider, à vérifier</option><option value="retenue">Photo retenue</option><option value="ecartee">Photo écartée</option><option value="aucune">Sans photo</option></select>
     <input id="q" type="search" placeholder="Nom ou commune" aria-label="Recherche" style="flex:1;min-width:200px">
     <span class="mu" id="nombre"></span>
   </div>
@@ -34,6 +41,9 @@ const CATEGORIES = { monument: 'Monument', musee: 'Musée', chateau: 'Château o
   jardin: 'Parc ou jardin', pont: 'Pont', place: 'Place, avenue, île', quartier: 'Quartier', architecture: 'Architecture', loisirs: 'Loisirs' };
 const ZONES = { paris: 'Paris', petite_couronne: 'Petite couronne', grande_couronne: 'Grande couronne' };
 const STATUTS = { brouillon: 'À décider', publie: 'Publiés', masque: 'Masqués' };
+const ALERTES_PHOTO = { droit_architecte: 'Bâtiment récent : droit de l’architecte à vérifier', domaine_public: 'Domaine public : vérifier que l’image montre le lieu actuel',
+  petite: 'Petite image', portrait: 'Format portrait', auteur_inconnu: 'Auteur inconnu', licence_a_verifier: 'Licence à vérifier' };
+const ETATS_PHOTO = { proposee: 'Photo à décider', retenue: 'Photo retenue', ecartee: 'Photo écartée' };
 const LANGUES = ['fr', 'en', 'es', 'it', 'de'];
 const $ = id => document.getElementById(id);
 const el = (balise, props = {}, ...enfants) => {
@@ -46,7 +56,7 @@ let statut = 'brouillon';
 for (const [v, t] of Object.entries(CATEGORIES)) $('categorie').append(el('option', { value: v, textContent: t }));
 $('par').value = localStorage.getItem('ridesight.par') || '';
 $('par').addEventListener('input', () => localStorage.setItem('ridesight.par', $('par').value));
-for (const id of ['zone', 'categorie']) $(id).addEventListener('change', charger);
+for (const id of ['zone', 'categorie', 'photo']) $(id).addEventListener('change', charger);
 let attente; $('q').addEventListener('input', () => { clearTimeout(attente); attente = setTimeout(charger, 250); });
 
 function dire(texte, erreur) {
@@ -56,7 +66,7 @@ function dire(texte, erreur) {
 
 async function charger() {
   const p = new URLSearchParams({ statut });
-  for (const id of ['zone', 'categorie', 'q']) if ($(id).value) p.set(id, $(id).value);
+  for (const id of ['zone', 'categorie', 'photo', 'q']) if ($(id).value) p.set(id, $(id).value);
   let d;
   try {
     const r = await fetch('/api/lieux?' + p); d = await r.json();
@@ -86,6 +96,7 @@ function carte(x) {
   const autres = el('div', { className: 'langues' });
   for (const l of LANGUES.slice(1)) if (x.noms[l] || x.textes[l]) autres.append(el('b', { textContent: l.toUpperCase() }), el('span', { textContent: [x.noms[l], x.textes[l]].filter(Boolean).join(' — ') }));
   if (autres.children.length) corps.append(autres);
+  if (x.illustration) corps.append(photo(x, a));
   const source = el('p', { className: 'mu' }, 'Source : ');
   source.append(/^https:\/\//.test(x.source_url) ? el('a', { href: x.source_url, target: '_blank', rel: 'noopener noreferrer', textContent: x.source_nom }) : x.source_nom);
   const plan = `https://www.openstreetmap.org/?mlat=${x.latitude}&mlon=${x.longitude}#map=16/${x.latitude}/${x.longitude}`;
@@ -105,6 +116,38 @@ function carte(x) {
   }
   a.append(actes);
   return a;
+}
+
+function photo(x, a) {
+  const i = x.illustration, bloc = el('div', { className: 'photo' }), cote = el('div');
+  const vignette = i.url.replace('/1280px-', '/500px-');
+  bloc.append(el('a', { href: i.page, target: '_blank', rel: 'noopener noreferrer' }, el('img', { src: vignette, loading: 'lazy', alt: 'Photo proposée : ' + x.nom })));
+  const p = el('div', { className: 'pastilles' });
+  p.append(el('span', { className: 'pastille' + (x.illustration_statut === 'proposee' ? ' moyen' : ''), textContent: ETATS_PHOTO[x.illustration_statut] }));
+  for (const s of i.signalements) p.append(el('span', { className: 'pastille moyen', textContent: ALERTES_PHOTO[s] || s }));
+  cote.append(p, el('div', { className: 'mu', style: 'margin-top:8px', textContent: 'Crédit affiché : ' + credit(i) }));
+  const actes = el('div', { className: 'ligne' });
+  const b = (texte, classe, statut) => { const e = el('button', { type: 'button', className: classe, textContent: texte }); e.onclick = () => deciderPhoto(x, statut, a); return e; };
+  if (x.illustration_statut === 'proposee') actes.append(b('Garder la photo', 'valider', 'retenue'), b('Écarter la photo', 'refuser', 'ecartee'));
+  else actes.append(b('Revenir sur la photo', '', 'proposee'));
+  cote.append(actes);
+  bloc.append(cote);
+  return bloc;
+}
+const credit = i => 'Photo : ' + [i.auteur, 'Wikimedia Commons', i.licence === 'Public domain' ? 'domaine public' : i.licence].filter(Boolean).join(' · ');
+
+async function deciderPhoto(x, nouveau, a) {
+  a.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const r = await fetch('/api/photo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify({ id: x.id, statut: nouveau }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erreur);
+    dire(ETATS_PHOTO[nouveau] + ' : ' + d.nom);
+    charger();
+  } catch (e) {
+    a.querySelectorAll('button').forEach(b => b.disabled = false);
+    dire(e.message, true);
+  }
 }
 
 function formulaire(x, a) {

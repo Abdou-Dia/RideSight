@@ -73,7 +73,7 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
 - `lieux/base.jsonl` : une ligne par lieu (monuments, musées, châteaux, lieux de culte, salles, stades, parcs,
   ponts, places, quartiers), avec position, rayon de déclenchement de l'alerte, nom et texte court en
   français, anglais, espagnol, italien et allemand quand ils existent.
-- Source : Wikidata (licence CC0, sans obligation). Aucune photo. Sont retenus les lieux assez connus
+- Source : Wikidata (licence CC0, sans obligation). Sont retenus les lieux assez connus
   (page Wikipédia dans au moins 12 langues à Paris, 8 en petite couronne, 6 en grande couronne), encore
   existants, dont le type correspond à une catégorie de l'application.
 - `python scripts/lieux.py extraire` complète le fichier sans toucher aux lieux déjà présents ;
@@ -87,12 +87,28 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   sont des traductions automatiques du texte français (mêmes faits, mêmes chiffres), non relues par des
   locuteurs natifs. Quand un lieu n'a pas de nom dans une langue, l'application garde le nom français.
 
+## Photos des lieux
+
+- `python scripts/illustrations.py proposer` note, pour chaque lieu, la photo que Wikidata désigne sur
+  Wikimedia Commons, avec son auteur et sa licence (champ `illustration` de `lieux/base.jsonl`). 429 lieux
+  sur 467 ont une photo proposée. Aucun fichier n'est copié : seule l'adresse de l'image est notée.
+- Toutes les licences relevées autorisent l'usage commercial (CC BY, CC BY-SA, CC0, domaine public). Le crédit
+  « Photo : auteur · Wikimedia Commons · licence » doit rester affiché sous la photo, et la photo ne doit pas
+  être retouchée ni recadrée sans relire la licence (CC BY-SA impose de partager la version modifiée).
+- Une photo n'est diffusée (vue `lieux_diffuses`, migration 006) qu'après « Garder la photo » dans la page
+  « Lieux ». Les signalements disent quoi regarder : bâtiment récent (en France, la photo d'un bâtiment dont
+  l'architecte est mort depuis moins de 70 ans ne peut pas servir à un usage commercial sans son accord ;
+  signalement calculé d'après les dates de Wikidata, donc approximatif), image du domaine public (souvent une
+  image d'époque), petite image, format portrait, auteur inconnu, licence à vérifier.
+- Avant la mise en service, les photos retenues seront copiées dans notre propre stockage : Wikimedia limite
+  les appels et ne doit pas servir directement les tablettes.
+
 ## Écran de validation
 
 Une page locale pour relire le journal : valider, refuser ou corriger chaque événement.
 Rien n'est montré aux passagers tant qu'une ligne n'est pas validée.
 
-Prérequis : la base locale ci-dessus, avec les migrations 001 à 005 et un import du journal.
+Prérequis : la base locale ci-dessus, avec les migrations 001 à 006 et un import du journal.
 
 ```powershell
 pip install "psycopg[binary]"
