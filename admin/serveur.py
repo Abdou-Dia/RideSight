@@ -3,7 +3,7 @@
   python admin/serveur.py            # puis ouvrir http://127.0.0.1:8766
 
 Variables : RIDESIGHT_DSN (connexion PostgreSQL), RIDESIGHT_ADMIN_PORT (8766 par défaut).
-Le serveur n'écoute que sur ce PC (127.0.0.1). Il ne modifie que la table journal_evenements.
+Le serveur n'écoute que sur ce PC (127.0.0.1). Il ne modifie que les tables journal_evenements et lieux.
 """
 
 from __future__ import annotations
@@ -21,6 +21,10 @@ from psycopg.rows import dict_row
 
 PORT = int(os.environ.get("RIDESIGHT_ADMIN_PORT", "8766"))
 PAGE = Path(__file__).with_name("index.html")
+PAGE_LIEUX = Path(__file__).with_name("lieux.html")
+CATEGORIES_LIEUX = ("musee", "chateau", "culte", "spectacle", "sport", "loisirs", "jardin", "pont", "monument",
+                    "place", "quartier", "architecture")
+STATUTS_LIEUX = ("brouillon", "publie", "masque")
 CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sorties")
 ZONES = ("paris", "petite_couronne", "grande_couronne")
 STATUTS = ("a_valider", "valide", "refuse")
@@ -141,6 +145,85 @@ def mettre_en_avant(demande: dict[str, object]) -> dict[str, object]:
     return ligne
 
 
+def lister_lieux(filtres: dict[str, str]) -> dict[str, object]:
+    statut = filtres.get("statut", "brouillon")
+    if statut not in STATUTS_LIEUX:
+        raise Refus("statut inconnu")
+    ou, valeurs = ["statut = %s"], [statut]
+    for champ, permis in (("zone", ZONES), ("categorie", CATEGORIES_LIEUX)):
+        if filtres.get(champ):
+            if filtres[champ] not in permis:
+                raise Refus(f"{champ} inconnue")
+            ou.append(f"{champ} = %s")
+            valeurs.append(filtres[champ])
+    q = (filtres.get("q") or "").strip()
+    if q:
+        ou.append("(nom ilike %s or commune ilike %s)")
+        valeurs += [f"%{q}%"] * 2
+    with connexion() as cx:
+        lignes = cx.execute(f"select * from lieux where {' and '.join(ou)} "
+                            "order by notoriete desc, nom limit 600", valeurs).fetchall()
+        compte = {r["statut"]: r["n"] for r in cx.execute("select statut, count(*) as n from lieux group by statut")}
+    return {"lignes": lignes, "compte": {s: compte.get(s, 0) for s in STATUTS_LIEUX}}
+
+
+def decider_lieu(demande: dict[str, object]) -> dict[str, object]:
+    ident, statut = demande.get("id"), demande.get("statut")
+    par = str(demande.get("par") or "").strip()
+    corrections = demande.get("corrections") or {}
+    if not isinstance(ident, str) or statut not in STATUTS_LIEUX or not isinstance(corrections, dict):
+        raise Refus("demande incomplète")
+    if statut != "brouillon" and not par:
+        raise Refus("indiquez votre nom avant de publier ou masquer")
+    if len(par) > 80:
+        raise Refus("nom trop long")
+    poses: list[str] = []
+    valeurs: list[object] = []
+    for champ, v in corrections.items():
+        if champ == "rayon_m":
+            if isinstance(v, bool) or not isinstance(v, int) or not 50 <= v <= 3000:
+                raise Refus("rayon : un nombre entier de mètres entre 50 et 3000")
+            poses.append("rayon_m = %s")
+        elif champ == "categorie":
+            if v not in CATEGORIES_LIEUX:
+                raise Refus("catégorie inconnue")
+            poses.append("categorie = %s")
+        elif champ in ("nom", "texte_fr"):
+            if not isinstance(v, str) or not v.strip() or len(v) > (120 if champ == "nom" else 400):
+                raise Refus(f"{champ} vide ou trop long")
+            v = v.strip()
+            # Le français est la langue source : le nom et le texte affichés en français suivent.
+            poses.append("nom = %s, noms = jsonb_set(noms, '{fr}', to_jsonb(%s::text))" if champ == "nom"
+                         else "textes = jsonb_set(textes, '{fr}', to_jsonb(%s::text))")
+            if champ == "nom":
+                valeurs.append(v)
+        else:
+            raise Refus(f"le champ {champ} ne se corrige pas ici")
+        valeurs.append(v)
+    if statut == "brouillon":
+        if poses:
+            raise Refus("une correction s'enregistre avec une publication")
+        poses += ["statut = 'brouillon'", "decide_par = null", "decide_le = null"]
+    else:
+        poses += ["statut = %s", "decide_par = %s", "decide_le = now()"]
+        valeurs += [statut, par]
+    with connexion() as cx:
+        ligne = cx.execute(f"update lieux set {', '.join(poses)} where id = %s returning *",
+                           [*valeurs, ident]).fetchone()
+    if ligne is None:
+        raise Refus("lieu introuvable")
+    return ligne
+
+
+def page(fichier: Path) -> bytes:
+    """Les deux pages partagent la feuille de style de index.html."""
+    texte = fichier.read_text(encoding="utf-8")
+    if fichier != PAGE:
+        style = PAGE.read_text(encoding="utf-8").split("<style>", 1)[1].split("</style>", 1)[0]
+        texte = texte.replace("/*STYLE*/", style)
+    return texte.encode()
+
+
 def en_json(o: object) -> str:
     if isinstance(o, (date, time)):
         return o.isoformat()[:5] if isinstance(o, time) else o.isoformat()
@@ -178,7 +261,12 @@ class Requete(BaseHTTPRequestHandler):
             return self._json(403, {"erreur": "accès local seulement"})
         try:
             if url.path == "/":
-                return self._repondre(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+                return self._repondre(200, page(PAGE), "text/html; charset=utf-8")
+            if url.path == "/lieux":
+                return self._repondre(200, page(PAGE_LIEUX), "text/html; charset=utf-8")
+            if url.path == "/api/lieux":
+                filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
+                return self._json(200, lister_lieux(filtres))
             if url.path == "/api/evenements":
                 filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
                 return self._json(200, lister(filtres))
@@ -193,7 +281,8 @@ class Requete(BaseHTTPRequestHandler):
             return self._json(403, {"erreur": "accès local seulement"})
         try:
             chemin = urlparse(self.path).path
-            if chemin not in ("/api/decision", "/api/mise-en-avant"):
+            actions = {"/api/decision": decider, "/api/mise-en-avant": mettre_en_avant, "/api/lieu": decider_lieu}
+            if chemin not in actions:
                 return self._json(404, {"erreur": "page inconnue"})
             taille = int(self.headers.get("Content-Length") or 0)
             if taille > 20000:
@@ -201,7 +290,7 @@ class Requete(BaseHTTPRequestHandler):
             demande = json.loads(self.rfile.read(taille))
             if not isinstance(demande, dict):
                 raise Refus("demande incomplète")
-            self._json(200, decider(demande) if chemin == "/api/decision" else mettre_en_avant(demande))
+            self._json(200, actions[chemin](demande))
         except (Refus, json.JSONDecodeError) as e:
             self._json(400, {"erreur": str(e)})
         except psycopg.Error as e:
@@ -217,6 +306,7 @@ def main() -> int:
         return 2
     with connexion() as cx:
         cx.execute("select note_admin, latitude, mis_en_avant from journal_evenements limit 0")
+        cx.execute("select rayon_m from lieux limit 0")
     print(f"Écran de validation : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)")
     try:
         ThreadingHTTPServer(("127.0.0.1", PORT), Requete).serve_forever()

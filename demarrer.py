@@ -80,6 +80,12 @@ def main() -> int:
         print("Journal non importé : corrigez d'abord les erreurs ci-dessus.")
         return 1
     journal.importer(lignes)
+    import lieux
+    base, erreurs = lieux.lire()
+    if erreurs:
+        print("Base des lieux non importée : lancez  python scripts/lieux.py verifier")
+    elif base:
+        lieux.importer(base)
 
     port = os.environ.get("RIDESIGHT_ADMIN_PORT", "8766")
     threading.Timer(1.0, webbrowser.open, [f"http://127.0.0.1:{port}"]).start()

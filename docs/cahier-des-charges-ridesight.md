@@ -111,7 +111,8 @@ Le contenu combine une base de lieux constituée une fois puis enrichie, et des 
 | [OpenAgenda](https://developers.openagenda.com/en/) | Événements publiés par les organisateurs, par agenda | API REST v2, filtre en cours / à venir | À intégrer, sélection d'agendas d'Île-de-France |
 | [Événements publics en Île-de-France (via OpenAgenda)](https://data.iledefrance.fr/explore/dataset/evenements-publics-cibul/) (Région Île-de-France) | Événements des agendas OpenAgenda situés dans la région | Jeu de données ouvert (API open data) | En service via le journal. Licence Ouverte 2.0 (relevée le 15/12/2026 sur data.iledefrance.fr) : mention de la source et de la date de mise à jour |
 | Journal d'événements (relevé web quotidien) | Événements de toute l'Île-de-France, relevés sur les données ouvertes et les sites officiels des lieux et organisateurs | Tâche planifiée, dépôt `ridesight` (`journal/`), puis base | En service ; jamais publié sans validation admin |
-| OpenStreetMap / Wikidata | Monuments, musées, stades, salles, coordonnées | Extraction ponctuelle | Base de lieux initiale, attribution obligatoire |
+| Wikidata | Monuments, musées, châteaux, lieux de culte, salles, stades, parcs, ponts, places : position, noms et descriptions courtes en 5 langues | Extraction ponctuelle (`lieux/base.jsonl`) | Base de lieux initiale : 468 lieux en brouillon, publiés un à un par l'admin ; licence CC0, sans obligation |
+| OpenStreetMap | Complément éventuel pour les lieux absents de Wikidata | Extraction ponctuelle | Non utilisé à ce stade ; attribution obligatoire (ODbL) |
 | Billetteries (concerts, sport) | Grands concerts, matchs | API partenaires | À évaluer : conditions d'usage et coût |
 | Saisie admin | Salons, grands événements, mises en avant | Back-office | v1 |
 

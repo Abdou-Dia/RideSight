@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RideSight · Lieux d'intérêt</title>
+<style>/*STYLE*/
+  article { grid-template-columns: 1fr 170px; --cat: var(--ac); }
+  form { grid-template-columns: 2fr 1fr 130px; }
+  .langues { display: grid; grid-template-columns: 34px 1fr; gap: 2px 10px; margin-top: 10px; font-size: 13px; color: var(--mu); }
+  .langues b { color: var(--tx); }
+</style>
+
+<header>
+  <div class="ligne">
+    <h1>RideSight <span>· lieux d'intérêt</span></h1>
+    <nav class="ligne"><a href="/">Événements</a><a class="ici" href="/lieux">Lieux</a></nav>
+    <div class="pousse"></div>
+    <label class="mu" for="par">Décidé par</label>
+    <input id="par" placeholder="Votre nom" autocomplete="name" maxlength="80" style="width:180px">
+  </div>
+  <div class="ligne onglets" id="onglets"></div>
+  <div class="ligne" style="margin-top:12px">
+    <select id="zone" aria-label="Zone"><option value="">Toutes les zones</option><option value="paris">Paris</option><option value="petite_couronne">Petite couronne</option><option value="grande_couronne">Grande couronne</option></select>
+    <select id="categorie" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+    <input id="q" type="search" placeholder="Nom ou commune" aria-label="Recherche" style="flex:1;min-width:200px">
+    <span class="mu" id="nombre"></span>
+  </div>
+</header>
+<main id="liste"></main>
+<div id="etat" role="status" aria-live="polite"></div>
+
+<script>
+const CATEGORIES = { monument: 'Monument', musee: 'Musée', chateau: 'Château ou palais', culte: 'Lieu de culte', spectacle: 'Salle de spectacle', sport: 'Sport',
+  jardin: 'Parc ou jardin', pont: 'Pont', place: 'Place, avenue, île', quartier: 'Quartier', architecture: 'Architecture', loisirs: 'Loisirs' };
+const ZONES = { paris: 'Paris', petite_couronne: 'Petite couronne', grande_couronne: 'Grande couronne' };
+const STATUTS = { brouillon: 'À décider', publie: 'Publiés', masque: 'Masqués' };
+const LANGUES = ['fr', 'en', 'es', 'it', 'de'];
+const $ = id => document.getElementById(id);
+const el = (balise, props = {}, ...enfants) => {
+  const e = Object.assign(document.createElement(balise), props);
+  e.append(...enfants.filter(x => x != null));
+  return e;
+};
+let statut = 'brouillon';
+
+for (const [v, t] of Object.entries(CATEGORIES)) $('categorie').append(el('option', { value: v, textContent: t }));
+$('par').value = localStorage.getItem('ridesight.par') || '';
+$('par').addEventListener('input', () => localStorage.setItem('ridesight.par', $('par').value));
+for (const id of ['zone', 'categorie']) $(id).addEventListener('change', charger);
+let attente; $('q').addEventListener('input', () => { clearTimeout(attente); attente = setTimeout(charger, 250); });
+
+function dire(texte, erreur) {
+  const e = $('etat'); e.textContent = texte; e.className = erreur ? 'erreur' : ''; e.style.display = 'block';
+  clearTimeout(dire.t); dire.t = setTimeout(() => e.style.display = 'none', erreur ? 7000 : 2500);
+}
+
+async function charger() {
+  const p = new URLSearchParams({ statut });
+  for (const id of ['zone', 'categorie', 'q']) if ($(id).value) p.set(id, $(id).value);
+  let d;
+  try {
+    const r = await fetch('/api/lieux?' + p); d = await r.json();
+    if (!r.ok) throw new Error(d.erreur);
+  } catch (e) { return dire('Chargement impossible : ' + e.message, true); }
+  $('onglets').replaceChildren(...Object.entries(STATUTS).map(([s, t]) => {
+    const b = el('button', { type: 'button' }, t, el('b', { textContent: d.compte[s] }));
+    b.setAttribute('aria-pressed', s === statut);
+    b.onclick = () => { statut = s; charger(); };
+    return b;
+  }));
+  $('nombre').textContent = d.lignes.length + (d.lignes.length > 1 ? ' lieux affichés' : ' lieu affiché');
+  $('liste').replaceChildren(...(d.lignes.length ? d.lignes.map(carte) : [el('div', { id: 'vide', textContent: 'Aucun lieu pour ces filtres.' })]));
+}
+
+function carte(x) {
+  const a = el('article');
+  const corps = el('div');
+  corps.append(el('div', { className: 'cat', textContent: CATEGORIES[x.categorie] + ' · ' + ZONES[x.zone] }), el('h2', { textContent: x.nom }));
+  corps.append(el('div', { className: 'mu', textContent: [x.commune, 'département ' + x.departement].filter(Boolean).join(' · ') }));
+  corps.append(el('p', { textContent: x.textes.fr || 'Pas de texte français.' }));
+  const manquantes = LANGUES.filter(l => !x.textes[l]);
+  const pastilles = el('div', { className: 'pastilles' });
+  pastilles.append(el('span', { className: 'pastille', textContent: 'Alerte à ' + x.rayon_m + ' m' }), el('span', { className: 'pastille', textContent: 'Notoriété ' + x.notoriete }));
+  if (manquantes.length) pastilles.append(el('span', { className: 'pastille moyen', textContent: 'Texte manquant : ' + manquantes.join(', ').toUpperCase() }));
+  corps.append(pastilles);
+  const autres = el('div', { className: 'langues' });
+  for (const l of LANGUES.slice(1)) if (x.noms[l] || x.textes[l]) autres.append(el('b', { textContent: l.toUpperCase() }), el('span', { textContent: [x.noms[l], x.textes[l]].filter(Boolean).join(' — ') }));
+  if (autres.children.length) corps.append(autres);
+  const source = el('p', { className: 'mu' }, 'Source : ');
+  source.append(/^https:\/\//.test(x.source_url) ? el('a', { href: x.source_url, target: '_blank', rel: 'noopener noreferrer', textContent: x.source_nom }) : x.source_nom);
+  const plan = `https://www.openstreetmap.org/?mlat=${x.latitude}&mlon=${x.longitude}#map=16/${x.latitude}/${x.longitude}`;
+  source.append(' · ', el('a', { href: plan, target: '_blank', rel: 'noopener noreferrer', textContent: 'Voir la position sur la carte' }));
+  if (x.decide_par) source.append(` · ${x.statut === 'publie' ? 'publié' : 'masqué'} par ${x.decide_par} le ${new Date(x.decide_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`);
+  corps.append(source);
+  a.append(corps);
+
+  const actes = el('div', { className: 'actes' });
+  const bouton = (texte, classe, action) => { const b = el('button', { type: 'button', className: classe, textContent: texte }); b.onclick = action; return b; };
+  if (x.statut === 'brouillon') {
+    actes.append(bouton('Publier', 'valider', () => decider(x, 'publie', a)), bouton('Masquer', 'refuser', () => decider(x, 'masque', a)),
+      bouton('Corriger', '', () => a.querySelector('form') ? a.querySelector('form').remove() : a.append(formulaire(x, a))));
+  } else {
+    actes.append(bouton('Remettre à décider', '', () => decider(x, 'brouillon', a)));
+    actes.append(x.statut === 'publie' ? bouton('Masquer', 'refuser', () => decider(x, 'masque', a)) : bouton('Publier', 'valider', () => decider(x, 'publie', a)));
+  }
+  a.append(actes);
+  return a;
+}
+
+function formulaire(x, a) {
+  const f = el('form');
+  const champ = (nom, libelle, controle) => { controle.name = nom; const l = el('label', {}, libelle, controle); f.append(l); return l; };
+  champ('nom', 'Nom', el('input', { value: x.nom, required: true, maxLength: 120 }));
+  const cat = el('select'); champ('categorie', 'Catégorie', cat);
+  for (const [v, t] of Object.entries(CATEGORIES)) cat.append(el('option', { value: v, textContent: t, selected: v === x.categorie }));
+  champ('rayon_m', 'Alerte à (mètres)', el('input', { type: 'number', min: 50, max: 3000, step: 50, value: x.rayon_m, required: true }));
+  champ('texte_fr', 'Texte français affiché au passager (400 caractères au plus)', el('textarea', { rows: 3, maxLength: 400, required: true, value: x.textes.fr || '' })).className = 'large';
+  f.append(el('div', { className: 'boutons' }, el('span', { className: 'mu', textContent: 'Une correction s’enregistre avec la publication.' }), el('button', { className: 'valider', textContent: 'Enregistrer et publier' })));
+  f.onsubmit = e => {
+    e.preventDefault();
+    const c = {}, v = n => f.elements[n].value.trim();
+    if (v('nom') !== x.nom) c.nom = v('nom');
+    if (v('categorie') !== x.categorie) c.categorie = v('categorie');
+    if (Number(v('rayon_m')) !== x.rayon_m) c.rayon_m = Number(v('rayon_m'));
+    if (v('texte_fr') !== (x.textes.fr || '')) c.texte_fr = v('texte_fr');
+    decider(x, 'publie', a, c);
+  };
+  return f;
+}
+
+async function decider(x, nouveau, a, corrections = {}) {
+  const par = $('par').value.trim();
+  if (nouveau !== 'brouillon' && !par) { $('par').focus(); return dire('Indiquez votre nom dans « Décidé par » avant de décider.', true); }
+  a.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const r = await fetch('/api/lieu', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify({ id: x.id, statut: nouveau, par, corrections }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erreur);
+    dire({ publie: 'Publié', masque: 'Masqué', brouillon: 'Remis à décider' }[nouveau] + ' : ' + d.nom);
+    charger();
+  } catch (e) {
+    a.querySelectorAll('button').forEach(b => b.disabled = false);
+    dire(e.message, true);
+  }
+}
+charger();
+</script>
+</html>

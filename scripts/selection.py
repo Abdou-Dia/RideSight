@@ -34,11 +34,12 @@ RAYON_PETITE_COURONNE_KM = 10.0  # voiture dans le 92, le 93 ou le 94
 HEURE_SOIR = time(17, 0)  # « Aujourd'hui » avant, « Ce soir » ensuite
 DUREE_SANS_FIN = timedelta(hours=3)  # un événement sans heure de fin est tenu pour fini 3 h après son début
 PARIS_TZ = ZoneInfo("Europe/Paris")
-# Contours simplifiés de Paris et des trois départements de petite couronne (latitude, longitude),
-# précis à quelques centaines de mètres. La tablette embarque le même fichier.
-CONTOURS: dict[str, list[tuple[float, float]]] = {
+# Contours simplifiés des huit départements d'Île-de-France (latitude, longitude), précis à quelques
+# centaines de mètres. La tablette embarque le même fichier ; la sélection n'utilise que 75, 92, 93, 94.
+CONTOURS_TOUS: dict[str, list[tuple[float, float]]] = {
     d: [(la, lo) for la, lo in points] for d, points in json.loads(
         (Path(__file__).resolve().parent / "contours.json").read_text(encoding="utf-8"))["departements"].items()}
+CONTOURS = CONTOURS_TOUS
 
 Evenement = dict[str, object]
 

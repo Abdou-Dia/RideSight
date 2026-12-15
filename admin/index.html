@@ -48,6 +48,8 @@
   form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--mu); }
   form .large { grid-column: 1 / -1; }
   form .boutons { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  nav a { color: var(--mu); text-decoration: none; padding: 6px 12px; border: 1px solid var(--bd); border-radius: 99px; font-weight: 600; }
+  nav a.ici { color: var(--bg); background: var(--ac); border-color: var(--ac); }
   #etat { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--card2); border: 1px solid var(--bd); border-radius: 12px; padding: 10px 16px; display: none; max-width: 90vw; }
   #etat.erreur { border-color: var(--no); color: var(--no); }
   #vide { text-align: center; color: var(--mu); padding: 60px 0; }
@@ -61,6 +63,7 @@
 <header>
   <div class="ligne">
     <h1>RideSight <span>· validation du journal d'événements</span></h1>
+    <nav class="ligne"><a class="ici" href="/">Événements</a><a href="/lieux">Lieux</a></nav>
     <div class="pousse"></div>
     <label class="mu" for="par">Validé par</label>
     <input id="par" placeholder="Votre nom" autocomplete="name" maxlength="80" style="width:180px">

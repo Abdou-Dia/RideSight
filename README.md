@@ -38,6 +38,7 @@ psql -U postgres -d ridesight -f supabase/migrations/001_journal_evenements.sql 
 psql -U postgres -d ridesight -f supabase/migrations/002_note_admin.sql           # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/003_coordonnees.sql          # une seule fois
 psql -U postgres -d ridesight -f supabase/migrations/004_diffusion.sql            # une seule fois
+psql -U postgres -d ridesight -f supabase/migrations/005_lieux.sql                # une seule fois
 pip install "psycopg[binary]"                                                # une seule fois
 $env:RIDESIGHT_DSN = "host=localhost dbname=ridesight user=postgres password=..."
 python scripts/journal.py verifier    # contrôle les fichiers
@@ -67,12 +68,25 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
 - Dans l'écran de validation, un événement validé peut être « mis en avant » : il est alors visible dans
   toute l'Île-de-France.
 
+## Base des lieux d'intérêt
+
+- `lieux/base.jsonl` : une ligne par lieu (monuments, musées, châteaux, lieux de culte, salles, stades, parcs,
+  ponts, places, quartiers), avec position, rayon de déclenchement de l'alerte, nom et texte court en
+  français, anglais, espagnol, italien et allemand quand ils existent.
+- Source : Wikidata (licence CC0, sans obligation). Aucune photo. Sont retenus les lieux assez connus
+  (page Wikipédia dans au moins 12 langues à Paris, 8 en petite couronne, 6 en grande couronne), encore
+  existants, dont le type correspond à une catégorie de l'application.
+- `python scripts/lieux.py extraire` complète le fichier sans toucher aux lieux déjà présents ;
+  `verifier` le contrôle ; `importer` le charge en base (fait aussi par `demarrer.py`).
+- Chaque lieu arrive en « brouillon ». Il n'est diffusé (vue `lieux_diffuses`, migration 005) qu'une fois
+  publié dans la page « Lieux » de l'écran de validation. L'import ne modifie jamais un lieu publié ou masqué.
+
 ## Écran de validation
 
 Une page locale pour relire le journal : valider, refuser ou corriger chaque événement.
 Rien n'est montré aux passagers tant qu'une ligne n'est pas validée.
 
-Prérequis : la base locale ci-dessus, avec les migrations 001 à 004 et un import du journal.
+Prérequis : la base locale ci-dessus, avec les migrations 001 à 005 et un import du journal.
 
 ```powershell
 pip install "psycopg[binary]"
