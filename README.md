@@ -12,7 +12,18 @@ Une tâche planifiée relève chaque matin les événements d'Île-de-France (au
 
 Champs d'une ligne : `cle`, `titre`, `categorie` (musique, sport, expositions, spectacles, salons, sorties), `date_debut`, `date_fin`, `heure_debut`, `heure_fin`, `lieu_nom`, `adresse`, `code_postal`, `commune`, `departement` (75, 77, 78, 91, 92, 93, 94, 95), `zone` (paris, petite_couronne, grande_couronne), `gratuit`, `prix_indicatif`, `texte_fr` (rédigé par nous, 400 caractères au plus), `source_url`, `source_nom`, `source_type` (donnee_ouverte, site_officiel, autre), `signalements` (sensible, source_non_officielle, info_incomplete, doublon_possible, annule_ou_reporte), `note_admin` (message du relevé à l'administrateur, jamais montré au passager), `statut`, `releve_le`.
 
-## Sur le PC (PowerShell)
+## Sur le PC : une seule commande
+
+```powershell
+cd C:\Users\Pc\RideSight
+git pull
+python demarrer.py
+```
+
+`demarrer.py` demande le mot de passe PostgreSQL, crée la base si besoin, applique les migrations,
+importe le journal et ouvre l'écran de validation. À relancer chaque jour ; la commande `psql` n'est pas nécessaire.
+
+## Sur le PC, étape par étape (si `psql` est installé)
 
 ```powershell
 git pull
