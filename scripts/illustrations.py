@@ -197,7 +197,7 @@ def recentes(lieu: dict[str, object], q: str, faits: dict[str, object]) -> list[
         pages = appel({**source, **commun}).get("query", {}).get("pages", {}).values()
         for p in pages:
             info, nom = (p.get("imageinfo") or [None])[0], p["title"][5:]
-            if not info or nom == actuelle or HORS_SUJET.search(nom) or any(r["fichier"] == nom for r in retenues):
+            if not info or not info.get("width") or not info.get("height") or nom == actuelle or HORS_SUJET.search(nom) or any(r["fichier"] == nom for r in retenues):
                 continue
             if not set(re.findall(r"[a-z0-9]+", sans_accents(nom))) & mots:
                 continue
@@ -227,7 +227,12 @@ def chercher_recentes(tous: dict[str, dict[str, object]]) -> None:
     n = trouves = 0
     for q, lieu in publies.items():
         f = faits.get(q)
-        lieu["photos_recentes"] = recentes(lieu, q, f) if f else []
+        try:
+            lieu["photos_recentes"] = recentes(lieu, q, f) if f else []
+        except (KeyError, ValueError, TypeError, ZeroDivisionError) as e:
+            # Métadonnées inattendues : le lieu sera repris au prochain passage.
+            print(f"{lieu['nom']} : ignoré pour cette fois ({e!r})", flush=True)
+            continue
         trouves += bool(lieu["photos_recentes"])
         n += 1
         if n % 10 == 0:
