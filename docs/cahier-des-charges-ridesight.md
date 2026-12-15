@@ -106,8 +106,9 @@ Le contenu combine une base de lieux constituée une fois puis enrichie, et des 
 
 | Source | Contenu | Accès | Statut |
 | --- | --- | --- | --- |
-| [Que faire à Paris](https://www.data.gouv.fr/datasets/que-faire-a-paris-evenements-et-activites) (Ville de Paris) | Agenda culturel, sorties, loisirs à Paris | Jeu de données ouvert (CSV, API open data) | Source principale pour Paris, licence à confirmer |
+| [Que faire à Paris](https://www.data.gouv.fr/datasets/que-faire-a-paris-evenements-et-activites) (Ville de Paris) | Agenda culturel, sorties, loisirs à Paris | Jeu de données ouvert (CSV, API open data) | Source principale pour Paris. Licence ODbL (relevée le 15/12/2026 sur opendata.paris.fr) : mention de la source et partage à l'identique |
 | [OpenAgenda](https://developers.openagenda.com/en/) | Événements publiés par les organisateurs, par agenda | API REST v2, filtre en cours / à venir | À intégrer, sélection d'agendas d'Île-de-France |
+| [Événements publics en Île-de-France (via OpenAgenda)](https://data.iledefrance.fr/explore/dataset/evenements-publics-cibul/) (Région Île-de-France) | Événements des agendas OpenAgenda situés dans la région | Jeu de données ouvert (API open data) | En service via le journal. Licence Ouverte 2.0 (relevée le 15/12/2026 sur data.iledefrance.fr) : mention de la source et de la date de mise à jour |
 | Journal d'événements (relevé web quotidien) | Événements de toute l'Île-de-France, relevés sur les données ouvertes et les sites officiels des lieux et organisateurs | Tâche planifiée, dépôt `ridesight` (`journal/`), puis base | En service ; jamais publié sans validation admin |
 | OpenStreetMap / Wikidata | Monuments, musées, stades, salles, coordonnées | Extraction ponctuelle | Base de lieux initiale, attribution obligatoire |
 | Billetteries (concerts, sport) | Grands concerts, matchs | API partenaires | À évaluer : conditions d'usage et coût |
@@ -132,6 +133,7 @@ Le contenu combine une base de lieux constituée une fois puis enrichie, et des 
 - Contenus sensibles : les événements politiques, religieux ou réservés aux adultes (et, dans le journal, les jeux d'argent) ne sont jamais publiés directement ; le journal les signale sans les écarter, l'administrateur tranche (liste de mots-clés et de catégories à valider avant le lot 1).
 - Catégories : une table de correspondance range les catégories de chaque source dans les six catégories de l'app ; une catégorie source inconnue envoie l'événement en validation.
 - Textes courts générés et traduits automatiquement, relus par sondage. Un contenu n'est diffusé que lorsque ses cinq langues existent : tant qu'une traduction est en échec, il reste en file de validation, dans toutes les langues.
+- Mentions des sources : la fiche d'un événement issu d'un jeu de données ouvert affiche sa source (« Ville de Paris, Que faire à Paris, ODbL » ou « Région Île-de-France / OpenAgenda, Licence Ouverte 2.0 ») ; une page « Sources et licences » de l'app et du site les récapitule avec la date du dernier relevé. La source de chaque ligne reste enregistrée en base, pour pouvoir isoler et repartager sous ODbL la partie issue des données de la Ville de Paris.
 - Seules les photos libres de droits ou sous licence sont affichées, crédit visible sous la photo ; sans photo réutilisable, la fiche s'affiche sans image. Les photos des agendas ne sont pas reprises par défaut.
 
 ## Architecture technique
@@ -199,7 +201,7 @@ Après la v1 : voix, QR codes vers la billetterie, autres villes, statistiques c
 
 - [ ] Disponibilité du nom RideSight : marque (INPI, EUIPO), domaines .com et .fr, Play Store
 - [ ] Prix de l'abonnement et durée de l'essai
-- [ ] Licences et conditions de réutilisation des sources d'événements
+- [ ] Licences des sources d'événements : relevées pour les deux jeux de données ouverts (ODbL pour Paris, Licence Ouverte 2.0 pour la Région) ; portée du partage à l'identique de l'ODbL sur notre base à faire confirmer par le conseil juridique ; conditions de l'API OpenAgenda directe non vérifiées
 - [ ] Configuration minimale des tablettes, validée sur 2 ou 3 modèles
 - [ ] Validation juridique : RGPD, écrans embarqués, CGU et CGV, vérification du numéro de carte VTC
 - [ ] Liste des contenus sensibles et des sources fiables, à valider avant le lot 1
