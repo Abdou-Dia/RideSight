@@ -4,7 +4,9 @@
   python scripts/journal.py importer            # charge dans PostgreSQL (variable RIDESIGHT_DSN)
 
 L'import n'écrase jamais une décision d'administrateur : une ligne déjà validée ou refusée
-garde son statut ; seules les lignes encore « a_valider » sont mises à jour.
+garde son statut et son contenu ; seules les lignes encore « a_valider » sont mises à jour.
+Une seule exception : un signalement « annule_ou_reporte » et sa note arrivent aussi sur une
+ligne déjà décidée, pour que l'administrateur le voie. Le statut, lui, ne bouge pas.
 """
 
 from __future__ import annotations
@@ -23,11 +25,13 @@ ZONES = {"75": "paris", "92": "petite_couronne", "93": "petite_couronne", "94": 
          "77": "grande_couronne", "78": "grande_couronne", "91": "grande_couronne",
          "95": "grande_couronne"}
 SOURCES = {"donnee_ouverte", "site_officiel", "autre"}
-SIGNALEMENTS = {"sensible", "source_non_officielle", "info_incomplete", "doublon_possible"}
+SIGNALEMENTS = {"sensible", "source_non_officielle", "info_incomplete", "doublon_possible",
+                "annule_ou_reporte"}
 OBLIGATOIRES = ("cle", "titre", "categorie", "date_debut", "date_fin", "lieu_nom", "commune",
                 "departement", "zone", "texte_fr", "source_url", "source_nom", "source_type",
                 "signalements", "statut", "releve_le")
-FACULTATIFS = ("heure_debut", "heure_fin", "adresse", "code_postal", "gratuit", "prix_indicatif")
+FACULTATIFS = ("heure_debut", "heure_fin", "adresse", "code_postal", "gratuit", "prix_indicatif",
+               "note_admin")
 
 
 def normaliser(texte: str) -> str:
@@ -72,6 +76,10 @@ def controler(ligne: dict[str, object]) -> list[str]:
         erreurs.append("le relevé n'écrit que le statut a_valider")
     if len(str(ligne["texte_fr"])) > 400:
         erreurs.append("texte_fr dépasse 400 caractères")
+    if len(str(ligne.get("note_admin") or "")) > 600:
+        erreurs.append("note_admin dépasse 600 caractères")
+    if "annule_ou_reporte" in (sig or []) and not ligne.get("note_admin"):
+        erreurs.append("annule_ou_reporte exige une note_admin (ce qui est annoncé, par qui)")
     if ligne["cle"] != cle(str(ligne["date_debut"]), str(ligne["lieu_nom"]), str(ligne["titre"])):
         erreurs.append("cle incohérente avec date_debut + lieu_nom + titre")
     return erreurs
@@ -104,14 +112,22 @@ def importer(lignes: dict[str, dict[str, object]]) -> None:
     import psycopg  # installé seulement pour l'import : pip install "psycopg[binary]"
 
     colonnes = [*OBLIGATOIRES, *FACULTATIFS]
-    maj = ", ".join(f"{c} = excluded.{c}" for c in colonnes if c not in ("cle", "statut"))
-    sql = (f"insert into journal_evenements ({', '.join(colonnes)}) "
+    alerte = "'annule_ou_reporte' = any(excluded.signalements)"
+
+    def maj(c: str) -> str:
+        condition = "j.statut = 'a_valider'"
+        if c in ("signalements", "note_admin"):
+            condition += f" or {alerte}"
+        return f"{c} = case when {condition} then excluded.{c} else j.{c} end"
+
+    sql = (f"insert into journal_evenements as j ({', '.join(colonnes)}) "
            f"values ({', '.join(['%s'] * len(colonnes))}) "
-           f"on conflict (cle) do update set {maj} where journal_evenements.statut = 'a_valider'")
+           f"on conflict (cle) do update set "
+           + ", ".join(maj(c) for c in colonnes if c not in ("cle", "statut")))
     with psycopg.connect(os.environ["RIDESIGHT_DSN"]) as cx:
         for ligne in lignes.values():
             cx.execute(sql, [ligne.get(c) for c in colonnes])
-    print(f"{len(lignes)} lignes envoyées (les lignes déjà validées ou refusées n'ont pas bougé)")
+    print(f"{len(lignes)} lignes envoyées (les lignes déjà validées ou refusées gardent leur statut)")
 
 
 def main() -> int:
