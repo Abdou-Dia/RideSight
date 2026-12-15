@@ -100,6 +100,9 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   l'architecte est mort depuis moins de 70 ans ne peut pas servir à un usage commercial sans son accord ;
   signalement calculé d'après les dates de Wikidata, donc approximatif), image du domaine public (souvent une
   image d'époque), petite image, format portrait, auteur inconnu, licence à vérifier.
+- Le fichier peut porter la décision (`illustration_statut` : retenue ou ecartee) ; elle ne s'applique qu'aux
+  photos encore à décider en base. 193 photos sans signalement de lieux publiés sont retenues (décision du
+  15/12/2026, sur délégation d'Abdou) ; les autres restent à décider.
 - Avant la mise en service, les photos retenues seront copiées dans notre propre stockage : Wikimedia limite
   les appels et ne doit pas servir directement les tablettes.
 

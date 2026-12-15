@@ -153,7 +153,7 @@ SELECT ?item ?genre ?langue ?valeur ?insee WHERE {{
 
 def controler(lieu: dict[str, object]) -> list[str]:
     erreurs = [f"champ manquant : {c}" for c in OBLIGATOIRES if lieu.get(c) in (None, "")]
-    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS) - {"illustration"}
+    inconnus = set(lieu) - set(OBLIGATOIRES) - set(FACULTATIFS) - {"illustration", "illustration_statut"}
     if inconnus:
         erreurs.append(f"champs inconnus : {sorted(inconnus)}")
     if erreurs:
@@ -190,6 +190,9 @@ def controler(lieu: dict[str, object]) -> list[str]:
             and str(photo["page"]).startswith("https://commons.wikimedia.org/wiki/File:")
             and isinstance(photo["signalements"], list)):
         erreurs.append("illustration invalide")
+    if lieu.get("illustration_statut") not in (None, "proposee", "retenue", "ecartee") or (
+            "illustration_statut" in lieu and photo is None):
+        erreurs.append("illustration_statut invalide ou sans photo")
     return erreurs
 
 
@@ -223,7 +226,7 @@ def importer(lieux: dict[str, dict[str, object]]) -> None:
            "on conflict (id) do update set "
            + ", ".join(f"{c} = case when l.statut = 'brouillon' then excluded.{c} else l.{c} end"
                        for c in colonnes if c != "id"))
-    # La photo proposée suit le fichier tant que l'administrateur ne l'a ni retenue ni écartée.
+    # La photo et sa décision suivent le fichier tant que la photo n'est ni retenue ni écartée en base.
     photo = ("update lieux set illustration = %s, illustration_statut = %s "
              "where id = %s and illustration_statut is distinct from 'retenue' "
              "and illustration_statut is distinct from 'ecartee'")
@@ -231,7 +234,8 @@ def importer(lieux: dict[str, dict[str, object]]) -> None:
         for lieu in lieux.values():
             cx.execute(sql, [Jsonb(lieu[c]) if c in ("noms", "textes") else lieu.get(c) for c in colonnes])
             p = lieu.get("illustration")
-            cx.execute(photo, [Jsonb(p) if p else None, "proposee" if p else None, lieu["id"]])
+            cx.execute(photo, [Jsonb(p) if p else None, lieu.get("illustration_statut", "proposee") if p else None,
+                               lieu["id"]])
     print(f"{len(lieux)} lieux envoyés (les décisions déjà prises dans l'écran de validation sont conservées)")
 
 
