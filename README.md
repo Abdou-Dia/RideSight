@@ -83,8 +83,9 @@ Le contrôle refuse une position hors Île-de-France ou incohérente avec le dé
   brouillon (lieux disparus ou non visibles depuis la rue, zones trop étendues, tours de bureaux de La Défense).
   Toute décision prise dans la page « Lieux » de l'écran de validation l'emporte : l'import ne la modifie jamais.
 - Les textes français ont été rédigés pour l'application à partir des faits de Wikidata et de faits largement
-  connus ; ils n'ont pas été relus par un tiers. Les textes des autres langues sont encore les descriptions
-  brutes de Wikidata, en attendant l'étape de traduction.
+  connus ; ils n'ont pas été relus par un tiers. Les textes anglais, espagnols, italiens et allemands
+  sont des traductions automatiques du texte français (mêmes faits, mêmes chiffres), non relues par des
+  locuteurs natifs. Quand un lieu n'a pas de nom dans une langue, l'application garde le nom français.
 
 ## Écran de validation
 
