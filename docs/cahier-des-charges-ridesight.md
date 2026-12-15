@@ -1,0 +1,201 @@
+# Cahier des charges — App tablette guide passagers VTC
+
+Dec 13, 2026 · @Abdourakhmane
+
+## Concept et proposition de valeur
+
+Une app Android installée sur la tablette du chauffeur VTC fait office de guide pour le passager : selon la position de la voiture, elle présente les lieux d'intérêt proches et les événements en cours ou à venir. Le chauffeur paie un abonnement ; l'app ne contient aucune publicité.
+
+- **Pour le passager** : il découvre la ville et son actualité pendant le trajet (touristes, visiteurs d'affaires, Parisiens).
+- **Pour le chauffeur** : une prestation premium sans effort. Il n'a plus à suivre l'agenda de Paris et peut se concentrer sur l'échange avec son client.
+- **Différence avec les tablettes publicitaires** : même format (tablette fixée, affichage continu), mais le contenu est éditorial et le chauffeur est le client payant, pas le support d'une régie.
+- **Modèle** : SaaS vendu à tous les chauffeurs VTC, sous le nom RideSight, dans la gamme Ride (avec RidePilot et RideProof).
+
+## Périmètre v1
+
+La v1 couvre Paris intra-muros, en cinq langues, et s'adresse à tous les chauffeurs VTC dès le lancement.
+
+| Sujet | Décision v1 |
+| --- | --- |
+| Cible | Tous les chauffeurs VTC, inscription en ligne |
+| Matériel | Tablette Android du chauffeur, app épinglée à l'écran (aucune tablette fournie) |
+| Zone | Paris intra-muros |
+| Langues | FR, EN, ES, IT, DE, au choix du passager à l'écran |
+| Passager | Consultation tactile, retour automatique au mode guide |
+| Fonctionnement | Affichage continu de l'ouverture à la fermeture de l'app |
+| Contenu | Import automatique, publication directe des sources fiables, validation par l'admin pour les seuls cas signalés |
+| Marque | RideSight, gamme Ride |
+| Paiement | Abonnement mensuel Stripe avec essai gratuit |
+
+Hors v1 : voix et audio, QR codes vers la billetterie, autres villes, statistiques chauffeur, tablette dédiée préconfigurée (vrai mode kiosque).
+
+## Expérience passager
+
+Le passager voit en permanence un écran utile, change de langue d'un geste et peut ouvrir une fiche ; s'il ne touche à rien, l'app reprend seule le fil du trajet.
+
+### Écrans
+
+1. **Mode guide (par défaut)** : carte autour de la voiture, lieux devant vous et distance à vol d'oiseau, « Vous êtes ici », bandeau des événements du jour (titre selon l'heure, voir les règles d'affichage).
+2. **Alerte d'approche** : à l'approche d'un lieu, une carte plein écran avec photo, nom, 2 ou 3 lignes de présentation et les événements liés (en cours, prochains jours). Affichée 20 secondes, puis retour automatique au mode guide.
+3. **Fiche lieu** (au toucher) : description, horaires, événements à venir sur 7 jours.
+4. **Fiche événement** (au toucher) : titre, lieu, date et heure, catégorie, prix indicatif si la source le fournit.
+5. **Agenda** : événements du jour et des 7 prochains jours, filtres par catégorie (Musique, Sport, Expositions, Spectacles, Salons, Sorties).
+6. **Mode attente** : rotation de contenus (événements phares, lieux emblématiques) quand rien n'est à proximité ou à l'arrêt. Il sert aussi quand le signal GPS est perdu : l'en-tête indique que la position est recherchée et les alertes reprennent dès qu'elle est retrouvée.
+
+### Règles d'affichage
+
+- Une alerte au plus toutes les 60 secondes environ, pour éviter le défilement en rafale dans les zones denses (valeur à régler en test).
+- Un même lieu n'est pas présenté de nouveau avant 60 minutes (valeur à régler en test). L'app ne gère ni trajet ni passager : elle tourne en continu.
+- Déclenchement selon la position et la direction de la voiture, pas un simple rayon : seuls les lieux devant elle et visibles depuis la chaussée alertent. Priorité : événement en cours > lieu mis en avant par l'admin > lieu le plus proche.
+- Zones d'exclusion : aucune alerte tant que la voiture se trouve dans une zone tracée par l'admin (tunnels, voies sur berge, boulevard périphérique). Un lieu peut aussi porter un secteur d'approche : il n'alerte que si la voiture arrive par ce côté.
+- Direction : à l'arrêt ou sous 10 km/h, le cap GPS n'est pas fiable ; l'app garde le dernier cap valide (seuil à régler en test).
+- Sans action pendant 30 secondes, retour au mode guide ; le compteur repart à chaque toucher. Une alerte n'interrompt jamais une fiche ouverte : elle attend le retour au mode guide, ou est abandonnée si le lieu est dépassé.
+- Sélecteur de langue visible en permanence (codes FR, EN, ES, IT, DE). Sans toucher pendant 10 minutes, l'app revient à la langue par défaut du chauffeur, pour le passager suivant (valeur à régler en test).
+- Titre du bandeau selon l'heure : « Aujourd'hui à Paris » avant 17 h, « Ce soir à Paris » ensuite, « Demain à Paris » quand il ne reste plus d'événement du jour.
+- Texte lisible à 1 mètre : grande police, fort contraste, thème sombre la nuit, thème clair le jour pour rester lisible au soleil.
+- Aucune donnée saisie ni collectée sur le passager.
+
+## Expérience chauffeur et cycle de service
+
+Une fois la tablette allumée, l'affichage tourne en continu jusqu'à ce que le chauffeur l'arrête depuis son téléphone ; il n'a rien à faire entre deux courses.
+
+### Parcours
+
+1. **Inscription** (web uniquement) : nom, e-mail, téléphone, numéro de carte VTC, moyen de paiement. Début de l'essai gratuit.
+2. **Appairage** : la tablette affiche un QR code, que le chauffeur scanne depuis son espace web. Le QR code change toutes les 5 minutes ; un code de secours à 6 chiffres, affiché dessous, peut être saisi si la caméra du téléphone ne marche pas (5 essais au plus, puis nouveau code). Une tablette active par abonnement : en relier une nouvelle déconnecte l'ancienne, qui revient à l'écran d'appairage.
+3. **Démarrage** : le chauffeur ouvre l'app et confirme l'épinglage à l'écran (un toucher) ; la diffusion part aussitôt.
+4. **Service** : affichage continu, avec ou sans passager.
+5. **Fin de service** : bouton « Arrêter la diffusion » dans l'espace web du chauffeur ; la commande arrive en quelques secondes (notification push), l'app se ferme et l'écran passe en veille après le délai habituel de la tablette. La diffusion repart à la réouverture de l'app. Si la tablette est hors ligne, la commande est appliquée dès le retour du réseau et l'espace chauffeur l'indique.
+
+### Espace chauffeur (web, sur téléphone)
+
+- Langue par défaut à l'allumage.
+- Luminosité et mode jour/nuit automatique.
+- Catégories d'événements à masquer.
+- État de l'abonnement, factures, résiliation.
+- État de la tablette : contenu à jour, cache, GPS, et « Tablette hors ligne » quand elle n'a plus donné de signal depuis 5 minutes.
+- Bouton « Signaler un contenu » : le chauffeur choisit parmi les derniers contenus affichés sur sa tablette, indique un motif (information fausse, événement terminé, doublon, contenu déplacé, traduction, autre) et peut ajouter une précision. Le contenu signalé part dans la file de validation de l'admin. La tablette n'envoie cette liste qu'à l'ouverture de l'écran de signalement, limitée aux 10 derniers contenus, sans heure ni position ; le serveur ne la conserve pas.
+
+### Contraintes
+
+- Le chauffeur n'interagit jamais avec l'app en roulant : tout est automatique.
+- La tablette ne contient aucun réglage. Le passager peut sortir de l'épinglage par un geste, mais tombe sur l'écran verrouillé (code de la tablette exigé). Cela suppose deux réglages Android, contrôlés à l'installation : un code de verrouillage et l'option « demander le code avant de désépingler ».
+
+## Back-office admin
+
+Le back-office web sert à traiter les seuls cas signalés par l'import (le reste est publié directement) et à gérer les chauffeurs abonnés.
+
+| Module | Fonctions |
+| --- | --- |
+| Lieux (POI) | Liste, carte, création et édition, rayon de déclenchement, secteur d'approche, photo, textes en 5 langues, statut (brouillon, publié, masqué) |
+| Événements | File des cas signalés par l'import ou par un chauffeur, dédoublonnage, rattachement à un lieu, mise en avant, dates de diffusion, dépublication immédiate (poussée aux tablettes) |
+| Traductions | Génération automatique des 4 langues étrangères, file de relecture par sondage, état par langue (relue, automatique, en échec), correction avec le texte source et une langue de comparaison, régénération ou saisie à la main |
+| Chauffeurs | Comptes, carte VTC vérifiée ou non, statut d'abonnement, tablette appairée (modèle, version d'Android et de l'app), état de diffusion, plantages répétés, dernière connexion |
+| Abonnements | Synchronisés avec Stripe, en lecture seule : essais, impayés et rang de relance, résiliations, dernier événement Stripe. Paiements, remboursements et factures se gèrent dans Stripe (lien direct vers la fiche) |
+| Imports | État de chaque source, dernier import, erreurs |
+| Paramètres | Fréquence des alertes, catégories et correspondance avec celles des sources, sources fiables, mots-clés sensibles, zone couverte, zones d'exclusion (tracé sur la carte) |
+
+Rôles : administrateur (tout) et éditeur (contenu seulement).
+
+## Données : lieux et événements
+
+Le contenu combine une base de lieux constituée une fois puis enrichie, et des événements importés chaque jour depuis des sources ouvertes, publiés directement quand la source est fiable et la fiche complète ; les autres passent par la file de validation.
+
+### Sources
+
+| Source | Contenu | Accès | Statut |
+| --- | --- | --- | --- |
+| [Que faire à Paris](https://www.data.gouv.fr/datasets/que-faire-a-paris-evenements-et-activites) (Ville de Paris) | Agenda culturel, sorties, loisirs à Paris | Jeu de données ouvert (CSV, API open data) | Source principale v1, licence à confirmer |
+| [OpenAgenda](https://developers.openagenda.com/en/) | Événements publiés par les organisateurs, par agenda | API REST v2, filtre en cours / à venir | À intégrer, sélection des agendas parisiens |
+| OpenStreetMap / Wikidata | Monuments, musées, stades, salles, coordonnées | Extraction ponctuelle | Base de lieux initiale, attribution obligatoire |
+| Billetteries (concerts, sport) | Grands concerts, matchs | API partenaires | À évaluer : conditions d'usage et coût |
+| Saisie admin | Salons, grands événements, mises en avant | Back-office | v1 |
+
+### Modèle de données (simplifié)
+
+- **Lieu** : nom, catégorie, adresse, arrondissement, horaires, coordonnées, rayon de déclenchement (en mètres), secteur d'approche (facultatif), photo et crédit, textes en 5 langues, statut.
+- **Zone d'exclusion** : nom, contour sur la carte, motif (tunnel, voie sur berge, périphérique).
+- **Événement** : titre, dates de début et fin, lieu rattaché ou à défaut adresse, arrondissement et coordonnées propres, catégorie, prix indicatif, photo et crédit, source et identifiant source, lien, textes en 5 langues, statut, mise en avant.
+- **Import** : source, date, nombre de lignes créées, mises à jour, rejetées.
+
+### Règles
+
+- Import automatique tous les matins à 6 h (tâche planifiée), pour un contenu à jour avant le début de service ; les événements passés sont archivés automatiquement.
+- Dédoublonnage par lieu, date et titre proche.
+- Publication directe si les trois conditions sont réunies : la source figure dans la liste des sources fiables (Que faire à Paris, agendas OpenAgenda sélectionnés, saisie admin) ; la fiche est complète (titre, dates, catégorie reconnue, lieu rattaché ou coordonnées dans la zone couverte) ; aucun signalement automatique.
+- Signalement automatique, donc passage par la file de validation : champ obligatoire manquant, doublon probable, catégorie non reconnue, adresse hors zone, traduction en échec, mot-clé sensible.
+- Contenus sensibles : les événements politiques, religieux ou réservés aux adultes ne sont jamais publiés directement (liste de mots-clés et de catégories à valider avant le lot 1).
+- Catégories : une table de correspondance range les catégories de chaque source dans les six catégories de l'app ; une catégorie source inconnue envoie l'événement en validation.
+- Textes courts générés et traduits automatiquement, relus par sondage. Un contenu n'est diffusé que lorsque ses cinq langues existent : tant qu'une traduction est en échec, il reste en file de validation, dans toutes les langues.
+- Seules les photos libres de droits ou sous licence sont affichées, crédit visible sous la photo ; sans photo réutilisable, la fiche s'affiche sans image. Les photos des agendas ne sont pas reprises par défaut.
+
+## Architecture technique
+
+Le serveur importe et prépare le contenu chaque matin ; la tablette le garde en cache et déclenche seule les alertes, sans réseau et sans envoyer la position.
+
+*Diagram: Le serveur prépare le contenu, la tablette déclenche les alertes elle-même (architecture · 4 sources, backend Supabase, 2 clients)*
+
+- **App tablette** : Android natif Kotlin, installée depuis le Play Store sur la tablette du chauffeur, épinglage d'écran (pas de vrai mode kiosque, ni de démarrage au boot). À prototyper en premier sur 2 ou 3 tablettes. Fond de carte de Paris et noms de rues embarqués pour fonctionner hors connexion. La géolocalisation de RideProof est réutilisable.
+- **Back-office** : React, hébergé avec le backend.
+- **Backend** : Supabase (Postgres, Auth, Storage, Edge Functions planifiées) et notifications push (Firebase Cloud Messaging) pour l'arrêt et les réglages instantanés, projet dédié à RideSight.
+- **Paiement** : Stripe Billing, synchronisé par webhooks.
+
+## Abonnement et paiement
+
+Le chauffeur s'abonne au mois via Stripe, après un essai gratuit ; un abonnement couvre une tablette.
+
+- **Formule** : une offre unique, mensuelle, sans engagement. Prix à définir.
+- **Essai gratuit** : durée à définir (14 ou 30 jours), carte bancaire demandée à l'inscription.
+- **Paiement** : Stripe Billing, prélèvement automatique, factures envoyées par e-mail et disponibles dans l'espace chauffeur.
+- **Impayé** : relances automatiques Stripe ; après échec, la tablette affiche un écran neutre pour le passager, « Le guide est en pause » ; la mention de l'abonnement suspendu n'y figure qu'en petit, à l'attention du chauffeur.
+- **Hors connexion** : la tablette vérifie l'abonnement à chaque synchronisation. Sans réseau, elle continue de diffuser 7 jours au plus (durée du cache), puis affiche « Connexion requise ». Une suspension ou une résiliation s'applique à la première reconnexion.
+- **Résiliation** : depuis l'espace chauffeur, effective en fin de période payée.
+- **Facturation** : TVA française, mentions légales de la nouvelle société ou marque.
+
+## Exigences non fonctionnelles
+
+L'app doit tenir une journée de service entière sans intervention, y compris sans réseau.
+
+| Exigence | Cible v1 |
+| --- | --- |
+| Tablettes compatibles | Android 10 ou plus, GPS, 3 Go de RAM, écran 8 pouces ou plus (à confirmer en test) |
+| Connexion | 4G de la tablette ou partage de connexion du téléphone |
+| Hors connexion | Lieux et événements des 7 prochains jours en cache, mis à jour dès que le réseau revient |
+| Disponibilité | Relance automatique après plantage ; après un redémarrage de la tablette, le chauffeur rouvre l'app (à confirmer au prototype). Écran toujours allumé |
+| Batterie | Tablette branchée en continu ; GPS à fréquence adaptée à la vitesse |
+| Chaleur | Gestion de la surchauffe : luminosité réduite, animations coupées |
+| Réactivité | Alerte affichée en moins de 2 secondes après l'entrée dans la zone |
+| Mises à jour | Via le Play Store, sans action du chauffeur |
+| Supervision | Remontée vers le back-office des plantages, d'un signal « tablette active », du modèle de la tablette, de la version d'Android et de celle de l'app. Jamais de position |
+
+## Conformité légale et sécurité
+
+L'app traite la position du véhicule et les données du chauffeur abonné, jamais celles du passager ; les points ci-dessous sont à faire valider par un juriste.
+
+- **RGPD chauffeur** : la position sert uniquement à déclencher l'affichage. Elle est traitée sur la tablette et n'est pas historisée sur le serveur. Les données techniques de la tablette (modèle, versions, plantages, signal d'activité) et la liste des derniers contenus affichés, envoyée seulement lors d'un signalement, sont à inscrire au registre : cette liste peut indiquer indirectement où la voiture est passée. Politique de confidentialité et registre des traitements. Le numéro de carte VTC sert à réserver l'offre aux chauffeurs professionnels ; son mode de vérification reste à définir.
+- **Passager** : aucune donnée collectée, aucun compte, aucune caméra ni micro utilisés.
+- **Sécurité routière** : écran fixé à l'arrière, hors du champ de vision du conducteur ; aucune action du chauffeur en roulant. Règles du Code de la route sur les écrans embarqués à vérifier.
+- **Fixation** : recommandations de support d'appui-tête dans le guide d'installation ; responsabilité du chauffeur.
+- **Contenus** : respect des licences des sources (attribution OpenStreetMap, conditions Que faire à Paris et OpenAgenda), droits des photos.
+- **Contrat** : CGU et CGV de l'abonnement, mentions légales de la marque.
+
+## Lots et points ouverts
+
+Le projet avance en quatre lots, de la base de contenu au lancement commercial, chacun validable séparément.
+
+1. **Lot 1 — Contenu** : base Supabase, import Que faire à Paris et OpenAgenda, 150 à 200 lieux parisiens, back-office de validation et traduction.
+2. **Lot 2 — App tablette** : prototype de l'épinglage d'écran en premier, puis géolocalisation et alertes d'approche, fiches, agenda, 5 langues, cache hors connexion.
+3. **Lot 3 — Pilote** : test sur 3 à 5 véhicules Ride Executive pendant 2 à 4 semaines ; réglage des rayons, de la fréquence et de la lisibilité. Appairage et arrêt à distance avancés du lot 4 pour le pilote ; test de prix auprès de chauffeurs hors Ride Executive.
+4. **Lot 4 — Commercialisation** : inscription, Stripe, espace chauffeur, publication Play Store, site de la marque.
+
+Après la v1 : voix, QR codes vers la billetterie, autres villes et Île-de-France, statistiques chauffeur, tablette dédiée préconfigurée.
+
+### Points ouverts
+
+- [ ] Disponibilité du nom RideSight : marque (INPI, EUIPO), domaines .com et .fr, Play Store
+- [ ] Prix de l'abonnement et durée de l'essai
+- [ ] Licences et conditions de réutilisation des sources d'événements
+- [ ] Configuration minimale des tablettes, validée sur 2 ou 3 modèles
+- [ ] Validation juridique : RGPD, écrans embarqués, CGU et CGV, vérification du numéro de carte VTC
+- [ ] Liste des contenus sensibles et des sources fiables, à valider avant le lot 1
+- [ ] Structure juridique qui portera la marque
