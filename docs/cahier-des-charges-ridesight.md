@@ -35,12 +35,13 @@ Le passager voit en permanence un écran utile, change de langue d'un geste et p
 
 ### Écrans
 
-1. **Mode guide (par défaut)** : carte autour de la voiture, lieux devant vous et distance à vol d'oiseau, « Vous êtes ici », bandeau des événements du jour (titre selon l'heure, voir les règles d'affichage).
+1. **Mode guide (par défaut)** : carte autour de la voiture, lieux devant vous et distance à vol d'oiseau, « Vous êtes ici », bandeau des événements du jour (titre selon l'heure, voir les règles d'affichage). Un lien discret « Sources et licences », à côté de la mention OpenStreetMap de la carte, ouvre l'écran du même nom.
 2. **Alerte d'approche** : à l'approche d'un lieu, une carte plein écran avec photo, nom, 2 ou 3 lignes de présentation et les événements liés (en cours, prochains jours). Affichée 20 secondes, puis retour automatique au mode guide.
 3. **Fiche lieu** (au toucher) : description, horaires, événements à venir sur 7 jours.
-4. **Fiche événement** (au toucher) : titre, lieu, date et heure, catégorie, prix indicatif si la source le fournit.
+4. **Fiche événement** (au toucher) : titre, lieu, date et heure, catégorie, prix indicatif si la source le fournit, et une ligne « Source » sous le prix (nom de la source et, pour les données ouvertes, sa licence).
 5. **Agenda** : événements du jour et des 7 prochains jours, filtres par catégorie (Musique, Sport, Expositions, Spectacles, Salons, Sorties).
 6. **Mode attente** : rotation de contenus (événements phares, lieux emblématiques) quand rien n'est à proximité ou à l'arrêt. Il sert aussi quand le signal GPS est perdu : l'en-tête indique que la position est recherchée et les alertes reprennent dès qu'elle est retrouvée.
+7. **Sources et licences** (depuis le mode guide) : quatre blocs — événements à Paris (Ville de Paris, Que faire à Paris, ODbL), événements en Île-de-France (Région Île-de-France / OpenAgenda, Licence Ouverte 2.0, avec la date de mise à jour de la source), carte et lieux (contributeurs OpenStreetMap, ODbL), autres événements, textes et photos (sites officiels des lieux et organisateurs, textes rédigés par RideSight, crédit sous chaque photo). L'écran affiche la date du dernier relevé et la phrase « Les données issues de la Ville de Paris sont disponibles sous licence ODbL sur demande », suivie d'une adresse de contact. Retour automatique au mode guide après 30 secondes, comme les fiches.
 
 ### Règles d'affichage
 
@@ -133,7 +134,7 @@ Le contenu combine une base de lieux constituée une fois puis enrichie, et des 
 - Contenus sensibles : les événements politiques, religieux ou réservés aux adultes (et, dans le journal, les jeux d'argent) ne sont jamais publiés directement ; le journal les signale sans les écarter, l'administrateur tranche (liste de mots-clés et de catégories à valider avant le lot 1).
 - Catégories : une table de correspondance range les catégories de chaque source dans les six catégories de l'app ; une catégorie source inconnue envoie l'événement en validation.
 - Textes courts générés et traduits automatiquement, relus par sondage. Un contenu n'est diffusé que lorsque ses cinq langues existent : tant qu'une traduction est en échec, il reste en file de validation, dans toutes les langues.
-- Mentions des sources : la fiche d'un événement issu d'un jeu de données ouvert affiche sa source (« Ville de Paris, Que faire à Paris, ODbL » ou « Région Île-de-France / OpenAgenda, Licence Ouverte 2.0 ») ; une page « Sources et licences » de l'app et du site les récapitule avec la date du dernier relevé. La source de chaque ligne reste enregistrée en base, pour pouvoir isoler et repartager sous ODbL la partie issue des données de la Ville de Paris.
+- Mentions des sources : la fiche d'un événement issu d'un jeu de données ouvert affiche sa source (« Ville de Paris, Que faire à Paris, ODbL » ou « Région Île-de-France / OpenAgenda, Licence Ouverte 2.0 ») ; l'écran « Sources et licences » de l'app, repris sur le site, les récapitule avec la date du dernier relevé. La source de chaque ligne reste enregistrée en base, pour pouvoir isoler et repartager sous ODbL la partie issue des données de la Ville de Paris.
 - Seules les photos libres de droits ou sous licence sont affichées, crédit visible sous la photo ; sans photo réutilisable, la fiche s'affiche sans image. Les photos des agendas ne sont pas reprises par défaut.
 
 ## Architecture technique
@@ -208,4 +209,5 @@ Après la v1 : voix, QR codes vers la billetterie, autres villes, statistiques c
 - [ ] Liste des grands sites hors Paris à intégrer à la base de lieux (Versailles, La Défense, Saint-Denis, Marne-la-Vallée, Fontainebleau, aéroports…)
 - [ ] Rayon de proximité des événements et libellé du bandeau hors de Paris, à régler au pilote
 - [ ] Charge de validation quotidienne du journal (nombre de lignes par jour), à mesurer sur les premiers relevés
+- [ ] Adresse de contact pour les demandes de données sous ODbL, et formulation de cette mise à disposition à faire valider par le conseil juridique
 - [ ] Structure juridique qui portera la marque
