@@ -5,3 +5,4 @@ tablette/.gradle/
 tablette/**/build/
 tablette/local.properties
 tablette/.kotlin/
+tablette/app/src/main/assets/contenu.json

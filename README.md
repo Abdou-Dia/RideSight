@@ -137,3 +137,36 @@ Puis ouvrir http://127.0.0.1:8766 dans le navigateur (port modifiable avec `RIDE
 
 Limites : la page ne répond que sur ce PC (127.0.0.1) et n'a pas de connexion par mot de passe.
 Elle sera remplacée par le back-office avec comptes lors du passage sur Supabase.
+
+## Prototype de l'application tablette (`tablette/`)
+
+Application Android (Kotlin, Jetpack Compose), Android 10 ou plus, tablette en paysage. Deux modules :
+
+- `tablette/regles` : les règles sans Android (sélection des événements, alertes d'approche, thème jour/nuit).
+  La sélection reprend `scripts/selection.py` à l'identique ; `python tests/vecteurs_selection.py` produit des
+  cas d'essai et `gradle :regles:test` vérifie que les deux versions donnent les mêmes listes.
+- `tablette/app` : les écrans des maquettes (mode guide, alerte d'approche, fiches lieu et événement, agenda
+  7 jours, sources et licences, mode attente), les cinq langues, les retours automatiques (20 s pour une alerte,
+  30 s pour une fiche, langue par défaut après 10 min), le thème clair entre lever et coucher du soleil,
+  l'écran toujours allumé et la demande d'épinglage au démarrage.
+
+**Contenu.** `python scripts/export_tablette.py` écrit `tablette/app/src/main/assets/contenu.json` depuis la
+base locale : lieux publiés dans les cinq langues, photos retenues, événements validés des 7 prochains jours.
+Avec `--journal`, il prend tout le journal sans validation : la tablette affiche alors en rouge « Contenu
+d'essai · événements non validés » ; ce contenu ne doit jamais être montré à un passager. Pour changer le
+contenu d'une tablette sans recompiler, copiez le fichier par câble dans
+`Android/data/fr.ridesight.tablette/files/contenu.json`.
+
+**Compiler.** SDK Android (plateforme 35) indiqué dans `tablette/local.properties` (`sdk.dir=…`), puis dans
+`tablette/` : `gradle :app:assembleDebug` (APK dans `app/build/outputs/apk/debug/`). Captures des écrans sans
+tablette : `gradle :app:recordPaparazziDebug` (images dans `app/src/test/snapshots/images/`).
+
+**Essayer sans rouler.** Dans la version d'essai, un appui long sur le logo rejoue un trajet à 30 km/h
+(Concorde, Champs-Élysées, Arc de Triomphe, Trocadéro, tour Eiffel, quais jusqu'à Notre-Dame) ; « SIMULATION »
+s'affiche en haut. Nouvel appui long : retour au GPS.
+
+**Pas encore fait.** Carte hors connexion (les tuiles OpenStreetMap sont téléchargées puis gardées en cache),
+synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
+d'approche saisis par l'admin, mise en avant des lieux, traduction des textes d'événements (un événement n'est
+montré que dans les langues où son texte existe, donc en français seulement pour l'instant), écran « Sources
+et licences » traduit.

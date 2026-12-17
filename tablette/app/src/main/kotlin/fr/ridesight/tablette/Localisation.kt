@@ -1,0 +1,88 @@
+package fr.ridesight.tablette
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import fr.ridesight.regles.MoteurApproche
+import fr.ridesight.regles.Mesure
+import fr.ridesight.regles.Position
+import java.time.Instant
+
+/** Source de positions : le GPS de la tablette, ou un trajet rejoué (version d'essai seulement). */
+interface SourcePosition {
+    fun demarrer(recevoir: (Mesure) -> Unit)
+    fun arreter()
+}
+
+class Gps(ctx: Context) : SourcePosition, LocationListener {
+    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private var recevoir: ((Mesure) -> Unit)? = null
+
+    @SuppressLint("MissingPermission")
+    override fun demarrer(recevoir: (Mesure) -> Unit) {
+        this.recevoir = recevoir
+        // Une mesure par seconde : la tablette est branchée en continu.
+        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper())
+    }
+
+    override fun arreter() { lm.removeUpdates(this); recevoir = null }
+
+    override fun onLocationChanged(l: Location) {
+        recevoir?.invoke(Mesure(
+            Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time),
+            if (l.hasSpeed()) l.speed * 3.6 else null,
+            if (l.hasBearing()) l.bearing.toDouble() else null,
+        ))
+    }
+
+    @Deprecated("Android < 10") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+    override fun onProviderEnabled(p: String) {}
+    override fun onProviderDisabled(p: String) {}
+}
+
+/**
+ * Trajet d'essai rejoué à 30 km/h : place de la Concorde, Champs-Élysées, Arc de Triomphe, avenue Kléber,
+ * Trocadéro, pont d'Iéna, tour Eiffel, quais rive gauche jusqu'au Louvre et Notre-Dame. Activé par un appui
+ * long sur le logo, dans la version d'essai seulement.
+ */
+class Simulation : SourcePosition {
+    private val trajet = listOf(
+        48.8656 to 2.3212, 48.8676 to 2.3134, 48.8698 to 2.3076, 48.8715 to 2.3010, 48.8731 to 2.2967,
+        48.8738 to 2.2950, 48.8722 to 2.2934, 48.8686 to 2.2911, 48.8649 to 2.2882, 48.8628 to 2.2874,
+        48.8611 to 2.2900, 48.8593 to 2.2925, 48.8577 to 2.2950, 48.8590 to 2.3020, 48.8614 to 2.3125,
+        48.8605 to 2.3245, 48.8594 to 2.3290, 48.8580 to 2.3370, 48.8565 to 2.3430, 48.8545 to 2.3480,
+        48.8530 to 2.3499,
+    ).map { Position(it.first, it.second) }
+    private var tache: java.util.Timer? = null
+
+    override fun demarrer(recevoir: (Mesure) -> Unit) {
+        val vitesse = 30.0 / 3.6  // m/s
+        val pas = mutableListOf<Pair<Position, Double>>()
+        for (i in 0 until trajet.size - 1) {
+            val a = trajet[i]; val b = trajet[i + 1]
+            val d = fr.ridesight.regles.Selection.distanceKm(a, b) * 1000
+            val cap = MoteurApproche.relevement(a, b)
+            val n = (d / vitesse).toInt().coerceAtLeast(1)
+            for (k in 0 until n) {
+                val f = k.toDouble() / n
+                pas += Position(a.latitude + (b.latitude - a.latitude) * f, a.longitude + (b.longitude - a.longitude) * f) to cap
+            }
+        }
+        var i = 0
+        val main = android.os.Handler(Looper.getMainLooper())
+        tache = java.util.Timer().apply {
+            scheduleAtFixedRate(object : java.util.TimerTask() {
+                override fun run() {
+                    val (p, cap) = pas[i % pas.size]
+                    i++
+                    main.post { recevoir(Mesure(p, Instant.now(), 30.0, cap)) }
+                }
+            }, 0L, 1000L)
+        }
+    }
+
+    override fun arreter() { tache?.cancel(); tache = null }
+}
