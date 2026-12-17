@@ -1,3 +1,7 @@
 __pycache__/
 .env
 lieux/.completer-faits
+tablette/.gradle/
+tablette/**/build/
+tablette/local.properties
+tablette/.kotlin/
