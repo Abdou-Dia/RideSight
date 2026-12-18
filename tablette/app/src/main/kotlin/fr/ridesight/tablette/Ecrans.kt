@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -147,7 +148,7 @@ private fun Image(photo: Photo?, nom: String, modifier: Modifier) {
     val p = LocalPalette.current
     Box(modifier.background(p.carte2)) {
         if (photo != null) {
-            AsyncImage(model = photo.url, contentDescription = nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = if (LocalInspectionMode.current) photo.url else Photos.source(photo), contentDescription = nom, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.45f))
                 .padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Txt(credit(photo), 11.sp, Color(0xFFE8E8E8), lignes = 1)
@@ -584,7 +585,7 @@ private fun Sources(g: Guide) {
                 "Événements à Paris" to "Ville de Paris, « Que faire à Paris ». Licence ODbL.",
                 "Événements en Île-de-France" to "Région Île-de-France / OpenAgenda. Licence Ouverte 2.0." +
                     (g.contenu.dernierReleve?.let { " Mise à jour : $it." } ?: ""),
-                "Carte et lieux" to "© contributeurs OpenStreetMap (ODbL). Lieux : Wikidata (CC0).",
+                "Carte et lieux" to "© contributeurs OpenStreetMap (ODbL), fond Protomaps, polices Noto (OFL). Lieux : Wikidata (CC0).",
                 "Autres événements, textes et photos" to "Sites officiels des lieux et organisateurs. Textes rédigés par RideSight. " +
                     "Photos : Wikimedia Commons, auteur et licence indiqués sous chaque photo.",
             )

@@ -12,8 +12,10 @@ android {
         applicationId = "fr.ridesight.tablette"
         minSdk = 29          // Android 10 ou plus (cahier des charges)
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1-prototype"
+        versionCode = 3
+        versionName = "0.3-prototype"
+        // Tablettes ARM uniquement : la carte embarque du code natif, inutile de livrer les autres processeurs.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     buildTypes {
         debug {
@@ -52,6 +54,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation("org.maplibre.gl:android-sdk:11.13.5")  // carte vectorielle hors connexion (PMTiles)
 }

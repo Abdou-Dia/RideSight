@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         guide = Guide(Donnees.charger(this))
+        Photos.preparer(this, guide.contenu.lieux.mapNotNull { it.illustration })
         // Wikimedia refuse les images aux clients qui ne s'identifient pas.
         coil.Coil.setImageLoader(coil.ImageLoader.Builder(this).okHttpClient {
             okhttp3.OkHttpClient.Builder().addInterceptor { chaine ->
