@@ -31,13 +31,18 @@ fun Carte(position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: B
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            Configuration.getInstance().userAgentValue = "RideSight-prototype/0.1"
+            Configuration.getInstance().apply {
+                userAgentValue = AGENT
+                osmdroidBasePath = java.io.File(ctx.filesDir, "osmdroid")
+                osmdroidTileCache = java.io.File(ctx.cacheDir, "tuiles")
+            }
             MapView(ctx).apply {
                 setTileSource(TileSourceFactory.MAPNIK)
                 setMultiTouchControls(false)
                 zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
                 isClickable = false
                 controller.setZoom(15.5)
+                controller.setCenter(GeoPoint(48.8566, 2.3522))  // Paris, tant que la position n'est pas connue
                 overlays.add(Reperes())
             }
         },

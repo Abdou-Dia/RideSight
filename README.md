@@ -163,7 +163,8 @@ tablette : `gradle :app:recordPaparazziDebug` (images dans `app/src/test/snapsho
 
 **Essayer sans rouler.** Dans la version d'essai, un appui long sur le logo rejoue un trajet à 30 km/h
 (Concorde, Champs-Élysées, Arc de Triomphe, Trocadéro, tour Eiffel, quais jusqu'à Notre-Dame) ; « SIMULATION »
-s'affiche en haut. Nouvel appui long : retour au GPS.
+s'affiche en haut. Nouvel appui long : retour au GPS. Le bouton « ☀/☾ » de l'en-tête force le thème clair ou
+sombre (automatique selon le soleil sinon).
 
 **Pas encore fait.** Carte hors connexion (les tuiles OpenStreetMap sont téléchargées puis gardées en cache),
 synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs

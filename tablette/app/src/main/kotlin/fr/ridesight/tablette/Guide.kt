@@ -54,6 +54,12 @@ class Guide(val contenu: Contenu) {
 
     val heureParis: LocalDateTime get() = LocalDateTime.ofInstant(maintenant, PARIS)
     val faitJour: Boolean get() = Soleil.faitJour(ZonedDateTime.ofInstant(maintenant, PARIS))
+    /** Version d'essai : thème forcé (null = automatique selon le soleil). */
+    var themeForce by mutableStateOf<Boolean?>(null)
+    val themeJour: Boolean get() = themeForce ?: faitJour
+
+    /** Automatique → clair → sombre → automatique. */
+    fun basculerTheme() { themeForce = when (themeForce) { null -> true; true -> false; false -> null } }
     val gpsPerdu: Boolean get() = derniereMesure?.let { Duration.between(it, maintenant) > GPS_PERDU } ?: true
 
     /** Événements montrés dans la langue du passager (seuls ceux qui y sont rédigés). */

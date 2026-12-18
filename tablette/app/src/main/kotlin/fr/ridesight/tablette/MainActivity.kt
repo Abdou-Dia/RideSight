@@ -20,6 +20,8 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.concurrent.Executors
 
+const val AGENT = "RideSight/0.1 (prototype Android)"
+
 class MainActivity : ComponentActivity() {
     private lateinit var guide: Guide
     private var source: SourcePosition? = null
@@ -40,11 +42,17 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         guide = Guide(Donnees.charger(this))
+        // Wikimedia refuse les images aux clients qui ne s'identifient pas.
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(this).okHttpClient {
+            okhttp3.OkHttpClient.Builder().addInterceptor { chaine ->
+                chaine.proceed(chaine.request().newBuilder().header("User-Agent", AGENT).build())
+            }.build()
+        }.crossfade(true).build())
         setContent {
             LaunchedEffect(Unit) {
                 while (true) { guide.tic(); delay(1000) }
             }
-            ThemeRideSight(jour = guide.faitJour) {
+            ThemeRideSight(jour = guide.themeJour) {
                 Application(guide, surLogoLong = ::basculerSimulation)
             }
         }

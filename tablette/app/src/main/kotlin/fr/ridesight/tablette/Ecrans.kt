@@ -105,6 +105,14 @@ private fun Entete(g: Guide, surLogoLong: () -> Unit) {
             Txt(T.get("mode_guide", l), 20.sp, p.doux)
         }
         Spacer(Modifier.weight(1f))
+        if (BuildConfig.SIMULATION) {
+            val etat = when (g.themeForce) { null -> "AUTO"; true -> "JOUR"; false -> "NUIT" }
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, p.bord, RoundedCornerShape(8.dp))
+                .clickable { g.basculerTheme() }.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                Txt("☀/☾ $etat", 11.sp, p.doux, gras = true)
+            }
+            Spacer(Modifier.width(8.dp))
+        }
         if (g.simulation) Pastille(T.get("simulation", l), p.ambre)
         if (g.contenu.essai) { Spacer(Modifier.width(8.dp)); Pastille(T.get("essai", l), Color(0xFFE5534B)) }
         Spacer(Modifier.width(12.dp))
