@@ -171,11 +171,18 @@ sombre (automatique selon le soleil sinon).
 OpenStreetMap, ODbL). Il n'est pas dans l'APK (trop lourd) : on le copie par câble USB dans ce dossier. Sans
 lui, la carte affiche « Carte non installée » et le reste de l'application marche. Styles jour/nuit, polices
 Noto et pictogrammes sont dans `app/src/main/assets/` (`carte/`, `glyphes/`, `sprites/`, licences jointes).
+Toutes les plages de caractères des polices sont embarquées : s'il en manque une, MapLibre abandonne les tuiles
+qui contiennent un nom écrit avec (trous carrés dans la carte).
+
+Fabriquer le fichier : `python3 scripts/carte_extraire.py --sortie ile-de-france.pmtiles` (environ 5 minutes,
+~320 Mo). Le script lit la carte du monde Protomaps du jour (`build.protomaps.com`) par morceaux et ne garde
+que l'Île-de-France, zooms 0 à 15 ; `--verifier FICHIER` contrôle un fichier existant. Mise à jour : quelques
+fois par an suffit.
 
 **Photos hors connexion.** Au démarrage, l'application télécharge une fois les photos retenues (960 px) dans sa
 mémoire ; ensuite elles s'affichent sans réseau.
 
-**Pas encore fait.** Fichier de carte de l'Île-de-France à fabriquer, synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
+**Pas encore fait.** Envoi du fichier de carte par le réseau (aujourd'hui par câble), synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
 d'approche saisis par l'admin, mise en avant des lieux, traduction des textes d'événements (un événement n'est
 montré que dans les langues où son texte existe, donc en français seulement pour l'instant), écran « Sources
 et licences » traduit.
