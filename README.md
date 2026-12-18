@@ -166,8 +166,16 @@ tablette : `gradle :app:recordPaparazziDebug` (images dans `app/src/test/snapsho
 s'affiche en haut. Nouvel appui long : retour au GPS. Le bouton « ☀/☾ » de l'en-tête force le thème clair ou
 sombre (automatique selon le soleil sinon).
 
-**Pas encore fait.** Carte hors connexion (les tuiles OpenStreetMap sont téléchargées puis gardées en cache),
-synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
+**Carte hors connexion.** La carte est dessinée par MapLibre à partir d'un seul fichier posé sur la tablette :
+`Android/data/fr.ridesight.tablette/files/carte/ile-de-france.pmtiles` (fond Protomaps, données © contributeurs
+OpenStreetMap, ODbL). Il n'est pas dans l'APK (trop lourd) : on le copie par câble USB dans ce dossier. Sans
+lui, la carte affiche « Carte non installée » et le reste de l'application marche. Styles jour/nuit, polices
+Noto et pictogrammes sont dans `app/src/main/assets/` (`carte/`, `glyphes/`, `sprites/`, licences jointes).
+
+**Photos hors connexion.** Au démarrage, l'application télécharge une fois les photos retenues (960 px) dans sa
+mémoire ; ensuite elles s'affichent sans réseau.
+
+**Pas encore fait.** Fichier de carte de l'Île-de-France à fabriquer, synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
 d'approche saisis par l'admin, mise en avant des lieux, traduction des textes d'événements (un événement n'est
 montré que dans les langues où son texte existe, donc en français seulement pour l'instant), écran « Sources
 et licences » traduit.
