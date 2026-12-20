@@ -48,6 +48,10 @@ import org.maplibre.geojson.Point
 import java.io.File
 
 /**
+ * Fond de carte. De préférence le fichier de l'Île-de-France posé sur la tablette, lu sans réseau ; à défaut, la
+ * même carte lue en ligne (carte du monde Protomaps du jour, morceau par morceau, gardée en cache par MapLibre).
+ * La version en ligne est une solution d'essai : à terme, la tablette téléchargera le fichier depuis notre serveur.
+ *
  * Fond de carte de l'Île-de-France embarqué (fichier PMTiles construit depuis OpenStreetMap avec Protomaps),
  * lu sans réseau par MapLibre. Le fichier n'est pas dans l'APK (trop lourd) : il est cherché dans
  * Android/data/fr.ridesight.tablette/files/carte/ile-de-france.pmtiles, puis dans le stockage interne.
@@ -59,9 +63,16 @@ object FondDeCarte {
         File(ctx.filesDir, "carte/$NOM"),
     ).firstOrNull { it.isFile && it.length() > 0 }
 
-    fun style(ctx: Context, sombre: Boolean, carte: File): String =
+    /** Carte du monde publiée chaque jour ; celle d'avant-hier est sûre d'exister (gardées une semaine environ). */
+    fun enLigne(): String =
+        "https://build.protomaps.com/" + java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(2)
+            .format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + ".pmtiles"
+
+    fun adresse(ctx: Context): String = fichier(ctx)?.let { "file://${it.absolutePath}" } ?: enLigne()
+
+    fun style(ctx: Context, sombre: Boolean, adresse: String): String =
         ctx.assets.open(if (sombre) "carte/style_nuit.json" else "carte/style_jour.json").bufferedReader().use { it.readText() }
-            .replace("pmtiles://CARTE", "pmtiles://file://${carte.absolutePath}")
+            .replace("pmtiles://CARTE", "pmtiles://$adresse")
 }
 
 @Composable
@@ -69,21 +80,15 @@ fun Carte(position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: B
     val fond = if (sombre) Color(0xFF1B222B) else Color(0xFFE4E0D6)
     if (LocalInspectionMode.current) { Box(modifier.background(fond)); return }
     val ctx = LocalContext.current
-    val fichier = remember { FondDeCarte.fichier(ctx) }
-    if (fichier == null) {
-        Box(modifier.background(fond), contentAlignment = Alignment.Center) {
-            Text("Carte non installée", color = Color(0xFF9AA3AE), fontSize = 16.sp)
-        }
-        return
-    }
+    val adresse = remember { FondDeCarte.adresse(ctx) }
     // Changer de thème recrée la carte avec l'autre style.
-    key(sombre) { CarteMapLibre(fichier, position, cap, devant, sombre, modifier) }
+    key(sombre) { CarteMapLibre(adresse, position, cap, devant, sombre, modifier.background(fond)) }
 }
 
 private class EtatCarte { var carte: MapLibreMap? = null; var style: Style? = null }
 
 @Composable
-private fun CarteMapLibre(fichier: File, position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier) {
+private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val etat = remember { EtatCarte() }
     val vue = remember {
@@ -96,7 +101,7 @@ private fun CarteMapLibre(fichier: File, position: Position?, cap: Double?, deva
                     setAllGesturesEnabled(false)
                 }
                 carte.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(15.0).build()
-                carte.setStyle(Style.Builder().fromJson(FondDeCarte.style(ctx, sombre, fichier))) { style ->
+                carte.setStyle(Style.Builder().fromJson(FondDeCarte.style(ctx, sombre, adresse))) { style ->
                     style.addImage("voiture", flecheVoiture())
                     style.addSource(GeoJsonSource("lieux"))
                     style.addSource(GeoJsonSource("premier"))

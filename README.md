@@ -169,7 +169,8 @@ sombre (automatique selon le soleil sinon).
 **Carte hors connexion.** La carte est dessinée par MapLibre à partir d'un seul fichier posé sur la tablette :
 `Android/data/fr.ridesight.tablette/files/carte/ile-de-france.pmtiles` (fond Protomaps, données © contributeurs
 OpenStreetMap, ODbL). Il n'est pas dans l'APK (trop lourd) : on le copie par câble USB dans ce dossier. Sans
-lui, la carte affiche « Carte non installée » et le reste de l'application marche. Styles jour/nuit, polices
+lui, la carte est lue en ligne (carte du monde Protomaps d'avant-hier, `build.protomaps.com`, mêmes styles) :
+solution d'essai en attendant que la tablette télécharge le fichier depuis notre serveur. Styles jour/nuit, polices
 Noto et pictogrammes sont dans `app/src/main/assets/` (`carte/`, `glyphes/`, `sprites/`, licences jointes).
 Toutes les plages de caractères des polices sont embarquées : s'il en manque une, MapLibre abandonne les tuiles
 qui contiennent un nom écrit avec (trous carrés dans la carte).
