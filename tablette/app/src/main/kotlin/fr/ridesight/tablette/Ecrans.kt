@@ -228,7 +228,8 @@ private fun ModeGuide(g: Guide) {
             Spacer(Modifier.height(20.dp))
             Cadre(Modifier.weight(0.5f).fillMaxWidth()) {
                 Row(Modifier.fillMaxSize()) {
-                    Carte(g.mesure?.position, g.moteur.dernierCap, devant, p.sombre, Modifier.weight(0.4f).fillMaxHeight())
+                    Carte(g.mesure?.position, g.moteur.dernierCap, g.mesure?.vitesseKmh, g.contenu.lieux, devant, p.sombre,
+                        Modifier.weight(0.4f).fillMaxHeight()) { g.ouvrir(Ecran.FicheLieu(it)) }
                     Column(Modifier.weight(0.6f).padding(horizontal = 28.dp, vertical = 22.dp)) {
                         Txt(T.get("ensuite", l), 24.sp, gras = true)
                         Spacer(Modifier.height(6.dp))

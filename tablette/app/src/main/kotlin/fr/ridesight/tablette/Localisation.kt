@@ -27,12 +27,25 @@ interface SourcePosition {
  * plus) et le fournisseur réseau. Une mesure GPS récente reste prioritaire ; les autres ne servent qu'en secours,
  * et seulement si leur précision est correcte.
  */
-class Gps(ctx: Context) : SourcePosition, LocationListener {
+class Gps(ctx: Context) : SourcePosition {
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var recevoir: ((Mesure) -> Unit)? = null
-    private var dernierGps = 0L  // horloge du système, en ms
+    private var dernierGps = 0L     // horloge du système (ms) de la dernière mesure GPS acceptée
+    private var dernierFusion = 0L
     override var origine = "aucune position"
         private set
+
+    /**
+     * Un écouteur par fournisseur : Android ne garde qu'une inscription par écouteur, et un écouteur commun aux
+     * trois fournisseurs ne recevait plus que le dernier inscrit (le réseau, lent et imprécis).
+     */
+    private inner class Ecoute(val fournisseur: String) : LocationListener {
+        override fun onLocationChanged(l: Location) = recu(fournisseur, l)
+        @Deprecated("Android < 10") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+        override fun onProviderEnabled(p: String) {}
+        override fun onProviderDisabled(p: String) {}
+    }
+    private val ecoutes = mutableListOf<Ecoute>()
 
     @SuppressLint("MissingPermission")
     override fun demarrer(recevoir: (Mesure) -> Unit) {
@@ -43,32 +56,41 @@ class Gps(ctx: Context) : SourcePosition, LocationListener {
             add(LocationManager.NETWORK_PROVIDER)
         }.filter { runCatching { lm.allProviders.contains(it) }.getOrDefault(false) }
         // Dernière position connue (moins de 30 secondes) : la carte se place tout de suite.
-        fournisseurs.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-            .filter { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) < 30_000_000_000L }
-            .maxByOrNull { it.time }?.let { transmettre(it) }
-        // Une mesure par seconde : la tablette est branchée en continu.
-        for (f in fournisseurs) runCatching { lm.requestLocationUpdates(f, 1000L, 0f, this, Looper.getMainLooper()) }
-    }
-
-    override fun arreter() { lm.removeUpdates(this); recevoir = null }
-
-    override fun onLocationChanged(l: Location) {
-        val maintenant = System.currentTimeMillis()
-        // Une position gardée en cache par Android (souvent celle du fournisseur réseau) peut dater de plusieurs
-        // minutes : elle placerait la voiture là où elle était avant. On n'en tient pas compte.
-        val ageMs = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
-        if (ageMs > 10_000) return
-        if (l.provider == LocationManager.GPS_PROVIDER) {
-            dernierGps = maintenant
-        } else {
-            if (maintenant - dernierGps < 5_000) return               // le GPS répond : on le garde
-            if (l.hasAccuracy() && l.accuracy > 150f) return            // trop imprécis pour annoncer un lieu
+        fournisseurs.mapNotNull { f -> runCatching { lm.getLastKnownLocation(f) }.getOrNull()?.let { f to it } }
+            .filter { (_, l) -> age(l) < 30_000 }
+            .maxByOrNull { (_, l) -> l.elapsedRealtimeNanos }?.let { (f, l) -> transmettre(f, l) }
+        for (f in fournisseurs) {
+            val e = Ecoute(f)
+            // Le GPS chaque seconde ; les autres aussi souvent qu'ils le peuvent.
+            if (runCatching { lm.requestLocationUpdates(f, 1000L, 0f, e, Looper.getMainLooper()) }.isSuccess) ecoutes += e
         }
-        transmettre(l)
     }
 
-    private fun transmettre(l: Location) {
-        val nom = when (l.provider) { LocationManager.GPS_PROVIDER -> "GPS"; LocationManager.NETWORK_PROVIDER -> "RÉSEAU"; else -> "FUSION" }
+    override fun arreter() { ecoutes.forEach { lm.removeUpdates(it) }; ecoutes.clear(); recevoir = null }
+
+    private fun age(l: Location) = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
+
+    private fun recu(fournisseur: String, l: Location) {
+        val maintenant = System.currentTimeMillis()
+        // Une position gardée en cache par Android peut dater de plusieurs minutes : on l'écarte.
+        if (age(l) > 10_000) return
+        when (fournisseur) {
+            LocationManager.GPS_PROVIDER -> dernierGps = maintenant
+            LocationManager.FUSED_PROVIDER -> {
+                if (maintenant - dernierGps < 3_000) return            // le GPS répond : il prime
+                if (l.hasAccuracy() && l.accuracy > 100f) return
+                dernierFusion = maintenant
+            }
+            else -> {                                                  // réseau : dernier recours
+                if (maintenant - dernierGps < 3_000 || maintenant - dernierFusion < 3_000) return
+                if (l.hasAccuracy() && l.accuracy > 100f) return
+            }
+        }
+        transmettre(fournisseur, l)
+    }
+
+    private fun transmettre(fournisseur: String, l: Location) {
+        val nom = when (fournisseur) { LocationManager.GPS_PROVIDER -> "GPS"; LocationManager.NETWORK_PROVIDER -> "RÉSEAU"; else -> "FUSION" }
         origine = nom + (if (l.hasAccuracy()) " ±${l.accuracy.toInt()} m" else "")
         recevoir?.invoke(Mesure(
             Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time),
@@ -76,10 +98,6 @@ class Gps(ctx: Context) : SourcePosition, LocationListener {
             if (l.hasBearing()) l.bearing.toDouble() else null,
         ))
     }
-
-    @Deprecated("Android < 10") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
-    override fun onProviderEnabled(p: String) {}
-    override fun onProviderDisabled(p: String) {}
 }
 
 /**

@@ -26,6 +26,18 @@ import fr.ridesight.regles.LieuDevant
 import fr.ridesight.regles.Position
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import fr.ridesight.regles.Lieu
+import org.maplibre.android.style.layers.PropertyFactory.textAnchor
+import org.maplibre.android.style.layers.PropertyFactory.textColor
+import org.maplibre.android.style.layers.PropertyFactory.textField
+import org.maplibre.android.style.layers.PropertyFactory.textFont
+import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
+import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
+import org.maplibre.android.style.layers.PropertyFactory.textMaxWidth
+import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textOptional
+import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
@@ -78,21 +90,38 @@ object FondDeCarte {
 }
 
 @Composable
-fun Carte(position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier = Modifier) {
+fun Carte(position: Position?, cap: Double?, vitesseKmh: Double?, lieux: List<Lieu>, devant: List<LieuDevant>, sombre: Boolean,
+          modifier: Modifier = Modifier, surLieu: (Lieu) -> Unit = {}) {
     val fond = if (sombre) Color(0xFF1B222B) else Color(0xFFE4E0D6)
     if (LocalInspectionMode.current || FondDeCarte.desactivee) { Box(modifier.background(fond)); return }
     val ctx = LocalContext.current
     val adresse = remember { FondDeCarte.adresse(ctx) }
     // Changer de thème recrée la carte avec l'autre style.
-    key(sombre) { CarteMapLibre(adresse, position, cap, devant, sombre, modifier.background(fond)) }
+    key(sombre) { CarteMapLibre(adresse, position, cap, vitesseKmh, lieux, devant, sombre, modifier.background(fond), surLieu) }
 }
 
-private class EtatCarte { var carte: MapLibreMap? = null; var style: Style? = null }
+private class EtatCarte {
+    var carte: MapLibreMap? = null
+    var style: Style? = null
+    var derniere: Position? = null      // dernière position appliquée à la caméra
+    var surLieu: (Lieu) -> Unit = {}
+}
+
+/** Zoom selon la vitesse, comme un GPS de voiture : plus on roule vite, plus on voit loin. */
+private fun zoomPour(v: Double?): Double = when {
+    v == null || v < 30 -> 16.0
+    v < 60 -> 15.3
+    v < 90 -> 14.6
+    else -> 14.0
+}
 
 @Composable
-private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier) {
+private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, vitesseKmh: Double?, lieux: List<Lieu>,
+                          devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier, surLieu: (Lieu) -> Unit) {
     val ctx = LocalContext.current
     val etat = remember { EtatCarte() }
+    etat.surLieu = surLieu
+    val parId = remember(lieux) { lieux.associateBy { it.id } }
     val vue = remember {
         MapLibre.getInstance(ctx)
         MapView(ctx).apply {
@@ -105,6 +134,29 @@ private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, de
                 carte.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(15.0).build()
                 carte.setStyle(Style.Builder().fromJson(FondDeCarte.style(ctx, sombre, adresse))) { style ->
                     style.addImage("voiture", flecheVoiture())
+                    // Tous les lieux publiés, avec leur nom : un appui ouvre la fiche.
+                    style.addSource(GeoJsonSource("tous", FeatureCollection.fromFeatures(lieux.map { l ->
+                        Feature.fromGeometry(Point.fromLngLat(l.longitude, l.latitude)).apply {
+                            addStringProperty("id", l.id); addStringProperty("nom", l.nom)
+                        }
+                    })))
+                    style.addLayer(CircleLayer("tous", "tous").withProperties(
+                        circleRadius(6f), circleColor("#5ED3B3"), circleStrokeColor(if (sombre) "#0D1117" else "#FFFFFF"), circleStrokeWidth(2f)))
+                    style.addLayer(SymbolLayer("tous-noms", "tous").withProperties(
+                        textField(org.maplibre.android.style.expressions.Expression.get("nom")),
+                        textFont(arrayOf("Noto Sans Medium")), textSize(13f), textOffset(arrayOf(0f, 1.1f)),
+                        textAnchor("top"), textMaxWidth(9f),
+                        textColor(if (sombre) "#E6E1D6" else "#1F2328"), textHaloColor(if (sombre) "#0D1117" else "#FFFFFF"),
+                        textHaloWidth(1.6f), textOptional(true)))
+                    carte.addOnMapClickListener { point ->
+                        val ecran = carte.projection.toScreenLocation(point)
+                        val zone = android.graphics.RectF(ecran.x - 40, ecran.y - 40, ecran.x + 40, ecran.y + 40)
+                        val id = carte.queryRenderedFeatures(zone, "tous", "tous-noms", "lieux", "premier")
+                            .firstNotNullOfOrNull { it.getStringProperty("id") }
+                        val lieu = id?.let { parId[it] }
+                        if (lieu != null) etat.surLieu(lieu)
+                        lieu != null
+                    }
                     style.addSource(GeoJsonSource("lieux"))
                     style.addSource(GeoJsonSource("premier"))
                     style.addSource(GeoJsonSource("voiture"))
@@ -143,12 +195,24 @@ private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, de
         val style = etat.style ?: return@AndroidView
         fun point(p: Position) = Point.fromLngLat(p.longitude, p.latitude)
         (style.getSource("lieux") as? GeoJsonSource)?.setGeoJson(
-            FeatureCollection.fromFeatures(devant.drop(1).take(8).map { Feature.fromGeometry(point(it.lieu.position)) }))
+            FeatureCollection.fromFeatures(devant.drop(1).take(8).map { Feature.fromGeometry(point(it.lieu.position)).apply { addStringProperty("id", it.lieu.id) } }))
         (style.getSource("premier") as? GeoJsonSource)?.setGeoJson(
-            FeatureCollection.fromFeatures(devant.take(1).map { Feature.fromGeometry(point(it.lieu.position)) }))
+            FeatureCollection.fromFeatures(devant.take(1).map { Feature.fromGeometry(point(it.lieu.position)).apply { addStringProperty("id", it.lieu.id) } }))
         (style.getSource("voiture") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(
             listOfNotNull(position?.let { Feature.fromGeometry(point(it)).apply { addNumberProperty("cap", cap ?: 0.0) } })))
-        position?.let { etat.carte?.cameraPosition = CameraPosition.Builder().target(LatLng(it.latitude, it.longitude)).zoom(15.0).build() }
+        // Caméra façon GPS de voiture : suit la voiture, orientée dans le sens de la marche, inclinée, la voiture
+        // placée dans le bas de la carte pour voir ce qui arrive. Glissement d'une seconde entre deux mesures.
+        val carte = etat.carte
+        if (position != null && carte != null && position != etat.derniere) {
+            val premiere = etat.derniere == null
+            etat.derniere = position
+            val h = vue.height.toDouble()
+            val cp = CameraPosition.Builder().target(LatLng(position.latitude, position.longitude))
+                .zoom(zoomPour(vitesseKmh)).bearing(cap ?: carte.cameraPosition.bearing).tilt(if (cap != null) 45.0 else 0.0)
+                .padding(0.0, h * 0.35, 0.0, 0.0).build()
+            if (premiere) carte.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+            else carte.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, false)
+        }
     })
 }
 
