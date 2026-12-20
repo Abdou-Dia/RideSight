@@ -9,6 +9,10 @@ import fr.ridesight.regles.Contenu
 import fr.ridesight.regles.Mesure
 import fr.ridesight.regles.Position
 import fr.ridesight.regles.Selection
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
@@ -50,6 +54,33 @@ class CapturesTest {
     @Test fun modeGuide() = capture(guide())
     @Test fun modeGuideJour() = capture(guide(), jour = true)
     @Test fun modeGuideAnglais() = capture(guide("en"))
+
+    @Test fun modeGuideEvenements() {
+        val g = guide()
+        g.ouvrirBandeau(true)
+        capture(g)
+    }
+
+    /** Étiquettes posées sur la carte (dessinées comme sur la tablette), thème sombre puis clair. */
+    @Test fun etiquettesCarte() {
+        val g = guide()
+        val d = g.devant().take(4)
+        paparazzi.snapshot {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.foundation.layout.Row {
+                listOf(true, false).forEach { sombre ->
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier
+                        .background(androidx.compose.ui.graphics.Color(if (sombre) 0xFF1B222B else 0xFFE4E0D6))
+                        .padding(40.dp)) {
+                        d.forEachIndexed { i, x ->
+                            val e = Etiquette(x.lieu, if (i == 0) "★" else "$i", x.lieu.nom, T.distance(x.distanceM, "fr"), i == 0)
+                            androidx.compose.foundation.Image(dessinerEtiquette(ctx, e, sombre).asImageBitmap(), null)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     @Test fun alerte() {
         val g = guide()

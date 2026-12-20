@@ -21,6 +21,8 @@ object T {
         "ici_autour" to listOf("ICI ET AUTOUR", "HERE AND NEARBY", "AQUÍ Y CERCA", "QUI E INTORNO", "HIER UND IN DER NÄHE"),
         "agenda7" to listOf("Agenda des 7 prochains jours", "What's on in the next 7 days", "Agenda de los próximos 7 días", "Agenda dei prossimi 7 giorni", "Programm der nächsten 7 Tage"),
         "agenda_court" to listOf("Agenda 7 jours", "7-day agenda", "Agenda 7 días", "Agenda 7 giorni", "7-Tage-Programm"),
+        "recentrer" to listOf("Recentrer", "Recenter", "Recentrar", "Ricentra", "Zentrieren"),
+        "evenements_n" to listOf("%d événements", "%d events", "%d eventos", "%d eventi", "%d Veranstaltungen"),
         "fermer" to listOf("Fermer", "Close", "Cerrar", "Chiudi", "Schließen"),
         "retour_guide" to listOf("Retour au mode guide", "Back to guide", "Volver al guía", "Torna alla guida", "Zurück zum Guide"),
         "mode_guide" to listOf("Mode guide", "Guide", "Modo guía", "Modalità guida", "Guide-Modus"),

@@ -50,6 +50,9 @@ class Guide(val contenu: Contenu) {
     /** Version d'essai : origine de la position (GPS ±8 m…), affichée dans l'en-tête. */
     var origine by mutableStateOf("")
     var simulation by mutableStateOf(false)
+    /** Panneau des événements (« Ce soir à Paris ») ouvert par-dessus la carte ; se referme seul après 30 s. */
+    var bandeauOuvert by mutableStateOf(false)
+        private set
     var derniereMesure: Instant? = null
         private set
     var dernierToucher: Instant = Instant.now()
@@ -78,6 +81,7 @@ class Guide(val contenu: Contenu) {
 
     fun ouvrir(e: Ecran) { toucher(); ecran = e }
     fun choisirLangue(l: String) { toucher(); langue = l }
+    fun ouvrirBandeau(ouvert: Boolean) { toucher(); bandeauOuvert = ouvert }
 
     fun devant(): List<LieuDevant> = mesure?.takeIf { !gpsPerdu }?.let { moteur.devant(it.position) } ?: emptyList()
 
@@ -102,12 +106,14 @@ class Guide(val contenu: Contenu) {
         if (Duration.between(dernierToucher, maintenant) >= DUREE_LANGUE && langue != langueDefaut) langue = langueDefaut
         val reste = resteAvantRetour()
         if (reste != null && reste <= 0) ecran = Ecran.Accueil
+        if (bandeauOuvert && Duration.between(dernierToucher, maintenant) >= DUREE_FICHE) bandeauOuvert = false
         // Une alerte n'interrompt jamais une fiche : elle n'est cherchée que sur l'écran principal.
         val m = mesure
         if (ecran == Ecran.Accueil && m != null && !gpsPerdu) {
             val a = moteur.alerte(m.copy(instant = maintenant), ::enCoursAuLieu)
             if (a != null) {
                 moteur.confirmer(a.lieu, maintenant)
+                bandeauOuvert = false
                 ecran = Ecran.Alerte(a.lieu, a.distanceM, maintenant)
             }
         }

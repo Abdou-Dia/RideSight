@@ -4,6 +4,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +20,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -149,7 +159,7 @@ private fun Pastille(s: String, c: Color) =
     }
 
 @Composable
-private fun Cadre(modifier: Modifier = Modifier, contenu: @Composable () -> Unit) {
+private fun Cadre(modifier: Modifier = Modifier, contenu: @Composable BoxScope.() -> Unit) {
     val p = LocalPalette.current
     Box(modifier.clip(ARRONDI).background(p.carte).border(1.dp, p.bord, ARRONDI)) { contenu() }
 }
@@ -204,57 +214,119 @@ private fun ModeGuide(g: Guide) {
     val l = g.langue
     val devant = g.devant()
     val premier = devant.firstOrNull()
+    val suivants = devant.drop(1).take(3)
+    val bandeau = g.mesure?.position?.let { Selection.bandeau(g.evenements, it, g.heureParis) }
     Row(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(0.62f).fillMaxHeight()) {
-            Cadre(Modifier.weight(0.5f).fillMaxWidth().clickable { premier?.let { g.ouvrir(Ecran.FicheLieu(it.lieu)) } }) {
+        // Colonne de gauche : le prochain lieu, puis les trois suivants, numérotés comme sur la carte.
+        Column(Modifier.weight(0.36f).fillMaxHeight()) {
+            Cadre(Modifier.weight(0.56f).fillMaxWidth().border(2.dp, if (premier != null) p.ambre else Color.Transparent, ARRONDI)
+                .clickable { premier?.let { g.ouvrir(Ecran.FicheLieu(it.lieu)) } }) {
                 if (premier != null) {
-                    Row(Modifier.fillMaxSize()) {
-                        Image(premier.lieu.photo, premier.lieu.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
-                        Column(Modifier.weight(0.6f).padding(28.dp)) {
-                            Txt("● " + T.get("prochain", l), 15.sp, p.ambre, gras = true, espacement = 2.sp)
-                            Spacer(Modifier.height(10.dp))
-                            Txt(premier.lieu.nomEn(l), 40.sp, gras = true, lignes = 2, hauteur = 44.sp)
-                            Spacer(Modifier.height(12.dp))
-                            Txt(premier.lieu.texteEn(l), 19.sp, p.texte.copy(alpha = 0.85f), lignes = 3, hauteur = 27.sp)
-                            Spacer(Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Txt(T.distance(premier.distanceM, l), 44.sp, p.ambre, gras = true)
-                                Spacer(Modifier.width(10.dp))
-                                Txt(T.get("devant", l), 20.sp, p.doux, modifier = Modifier.padding(bottom = 6.dp))
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(0.46f).fillMaxWidth()) {
+                            Image(premier.lieu.photo, premier.lieu.nomEn(l), Modifier.fillMaxSize())
+                            Box(Modifier.align(Alignment.TopEnd).padding(14.dp).clip(RoundedCornerShape(14.dp)).background(p.ambre)
+                                .padding(horizontal = 14.dp, vertical = 6.dp)) {
+                                Txt(T.distance(premier.distanceM, l), 26.sp, p.surAmbre, gras = true)
                             }
+                        }
+                        Column(Modifier.weight(0.54f).padding(horizontal = 24.dp, vertical = 18.dp)) {
+                            Txt("★ " + T.get("prochain", l) + " · " + T.get("devant", l).uppercase(), 14.sp, p.ambre, gras = true, espacement = 1.5.sp, lignes = 1)
+                            Spacer(Modifier.height(6.dp))
+                            Txt(premier.lieu.nomEn(l), 32.sp, gras = true, lignes = 2, hauteur = 36.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Txt(premier.lieu.texteEn(l), 17.sp, p.texte.copy(alpha = 0.85f), lignes = 4, hauteur = 24.sp)
                         }
                     }
                 } else Attente(g)
             }
-            Spacer(Modifier.height(20.dp))
-            Cadre(Modifier.weight(0.5f).fillMaxWidth()) {
-                Row(Modifier.fillMaxSize()) {
-                    Carte(g.mesure?.position, g.moteur.dernierCap, g.mesure?.vitesseKmh, g.contenu.lieux, devant, p.sombre,
-                        Modifier.weight(0.4f).fillMaxHeight()) { g.ouvrir(Ecran.FicheLieu(it)) }
-                    Column(Modifier.weight(0.6f).padding(horizontal = 28.dp, vertical = 22.dp)) {
-                        Txt(T.get("ensuite", l), 24.sp, gras = true)
-                        Spacer(Modifier.height(6.dp))
-                        devant.drop(1).take(3).forEach { d ->
-                            Row(Modifier.fillMaxWidth().clickable { g.ouvrir(Ecran.FicheLieu(d.lieu)) }.padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Txt(d.lieu.nomEn(l), 21.sp, lignes = 1, modifier = Modifier.weight(1f))
-                                Txt(T.distance(d.distanceM, l), 21.sp, p.doux)
+            Spacer(Modifier.height(16.dp))
+            Cadre(Modifier.weight(0.44f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 16.dp)) {
+                    Txt(T.get("ensuite", l).uppercase(), 14.sp, p.vert, gras = true, espacement = 1.5.sp)
+                    Spacer(Modifier.height(4.dp))
+                    suivants.forEachIndexed { i, d ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(p.bord))
+                        Row(Modifier.fillMaxWidth().clickable { g.ouvrir(Ecran.FicheLieu(d.lieu)) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Numero("${i + 1}", 40.dp, 19.sp, p.vert, p.fond)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Txt(d.lieu.nomEn(l), 20.sp, gras = true, lignes = 1)
+                                Txt(T.categorieLieu(d.lieu.categorie, l), 14.sp, p.doux, lignes = 1)
                             }
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(p.bord))
+                            Spacer(Modifier.width(10.dp))
+                            Txt(T.distance(d.distanceM, l), 19.sp, p.vert, gras = true)
                         }
-                        Spacer(Modifier.weight(1f))
-                        Row {
-                            Txt(T.get("carte_osm", l) + " · ", 13.sp, p.doux)
-                            Text(T.get("sources", l), color = p.doux, fontSize = 13.sp, textDecoration = TextDecoration.Underline,
-                                modifier = Modifier.clickable { g.ouvrir(Ecran.Sources) })
-                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Row {
+                        Txt(T.get("carte_osm", l) + " · ", 12.sp, p.doux, lignes = 1, modifier = Modifier.weight(1f, fill = false))
+                        Text(T.get("sources", l), color = p.doux, fontSize = 12.sp, textDecoration = TextDecoration.Underline, maxLines = 1,
+                            modifier = Modifier.clickable { g.ouvrir(Ecran.Sources) })
                     }
                 }
             }
         }
-        Spacer(Modifier.width(28.dp))
-        Bandeau(g, Modifier.weight(0.38f).fillMaxHeight())
+        Spacer(Modifier.width(16.dp))
+        // La carte prend toute la droite ; les événements s'ouvrent par-dessus depuis l'onglet du bord droit.
+        Cadre(Modifier.weight(0.64f).fillMaxHeight()) {
+            Carte(g.mesure?.position, g.moteur.dernierCap, g.mesure?.vitesseKmh, g.contenu.lieux, devant, p.sombre,
+                nom = { it.nomEn(l) }, distance = { T.distance(it, l) }, recentrer = T.get("recentrer", l),
+                modifier = Modifier.fillMaxSize()) { g.ouvrir(Ecran.FicheLieu(it)) }
+            val moment = bandeau?.moment
+                ?: if (g.heureParis.toLocalTime() >= Selection.HEURE_SOIR) Selection.Moment.CE_SOIR else Selection.Moment.AUJOURDHUI
+            val nombre = bandeau?.parties?.sumOf { minOf(it.evenements.size, 12) } ?: 0
+            Onglet(T.titrePartie(moment, Selection.Partie.A_PARIS, l), nombre, Modifier.align(Alignment.CenterEnd)) { g.ouvrirBandeau(true) }
+            Panneau(g, bandeau)
+        }
     }
+}
+
+/** Panneau des événements qui glisse depuis la droite par-dessus la carte ; voile sombre derrière (un appui ferme). */
+@Composable
+private fun BoxScope.Panneau(g: Guide, bandeau: Selection.Bandeau?) {
+    val p = LocalPalette.current
+    AnimatedVisibility(g.bandeauOuvert, enter = fadeIn(), exit = fadeOut()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable { g.ouvrirBandeau(false) })
+    }
+    AnimatedVisibility(g.bandeauOuvert, Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+        Row(Modifier.fillMaxHeight().width(500.dp)) {
+            Box(Modifier.width(2.dp).fillMaxHeight().background(p.ambre))
+            Box(Modifier.fillMaxSize().background(p.carte)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(22.dp)) {
+                Bandeau(g, bandeau, Modifier.fillMaxSize()) { g.ouvrirBandeau(false) }
+            }
+        }
+    }
+}
+
+/** Pastille ronde numérotée, la même dans la liste et sur la carte. */
+@Composable
+private fun Numero(s: String, taille: Dp, police: TextUnit, fond: Color, texte: Color) =
+    Box(Modifier.size(taille).clip(CircleShape).background(fond), contentAlignment = Alignment.Center) {
+        Txt(s, police, texte, gras = true)
+    }
+
+/** Onglet vertical collé au bord droit de la carte : titre, nombre d'événements ; un appui ouvre le panneau. */
+@Composable
+private fun Onglet(titre: String, nombre: Int, modifier: Modifier, ouvrir: () -> Unit) {
+    val p = LocalPalette.current
+    val forme = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
+    Column(modifier.clip(forme).background(p.carte).border(2.dp, p.ambre, forme).clickable(onClick = ouvrir)
+        .padding(start = 14.dp, end = 12.dp, top = 18.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Txt("‹", 30.sp, p.ambre, gras = true)
+        if (nombre > 0) { Spacer(Modifier.height(6.dp)); Numero("$nombre", 36.dp, 17.sp, p.ambre, p.surAmbre) }
+        Spacer(Modifier.height(14.dp))
+        Txt(titre, 20.sp, gras = true, lignes = 1, modifier = Modifier.vertical())
+    }
+}
+
+/** Texte écrit de bas en haut. */
+private fun Modifier.vertical() = this.rotate(-90f).layout { m, c ->
+    val pl = m.measure(Constraints(maxWidth = if (c.hasBoundedHeight) c.maxHeight else Constraints.Infinity))
+    layout(pl.height, pl.width) { pl.place(-(pl.width - pl.height) / 2, (pl.width - pl.height) / 2) }
 }
 
 @Composable
@@ -262,24 +334,24 @@ private fun Attente(g: Guide) {
     val p = LocalPalette.current
     val l = g.langue
     when (val x = g.contenuAttente()) {
-        is Lieu -> Row(Modifier.fillMaxSize().clickable { g.ouvrir(Ecran.FicheLieu(x)) }) {
-            Image(x.photo, x.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
-            Column(Modifier.weight(0.6f).padding(28.dp)) {
-                Txt("● " + T.get("a_decouvrir", l), 15.sp, p.vert, gras = true, espacement = 2.sp)
-                Spacer(Modifier.height(10.dp))
-                Txt(x.nomEn(l), 40.sp, gras = true, lignes = 2, hauteur = 44.sp)
-                Spacer(Modifier.height(12.dp))
-                Txt(x.texteEn(l), 19.sp, p.texte.copy(alpha = 0.85f), lignes = 4, hauteur = 27.sp)
+        is Lieu -> Column(Modifier.fillMaxSize().clickable { g.ouvrir(Ecran.FicheLieu(x)) }) {
+            Image(x.photo, x.nomEn(l), Modifier.weight(0.46f).fillMaxWidth())
+            Column(Modifier.weight(0.54f).padding(horizontal = 24.dp, vertical = 18.dp)) {
+                Txt("● " + T.get("a_decouvrir", l), 14.sp, p.vert, gras = true, espacement = 1.5.sp)
+                Spacer(Modifier.height(6.dp))
+                Txt(x.nomEn(l), 32.sp, gras = true, lignes = 2, hauteur = 36.sp)
+                Spacer(Modifier.height(8.dp))
+                Txt(x.texteEn(l), 17.sp, p.texte.copy(alpha = 0.85f), lignes = 4, hauteur = 24.sp)
             }
         }
-        is Evenement -> Column(Modifier.fillMaxSize().clickable { g.ouvrir(Ecran.FicheEvenement(x)) }.padding(28.dp)) {
-            Txt("● " + T.get("a_ne_pas_manquer", l), 15.sp, p.ambre, gras = true, espacement = 2.sp)
+        is Evenement -> Column(Modifier.fillMaxSize().clickable { g.ouvrir(Ecran.FicheEvenement(x)) }.padding(24.dp)) {
+            Txt("● " + T.get("a_ne_pas_manquer", l), 14.sp, p.ambre, gras = true, espacement = 1.5.sp)
             Spacer(Modifier.height(10.dp))
-            Txt(x.titre, 40.sp, gras = true, lignes = 2, hauteur = 44.sp)
+            Txt(x.titre, 32.sp, gras = true, lignes = 3, hauteur = 36.sp)
             Spacer(Modifier.height(8.dp))
             Txt("${T.categorieEvenement(x.categorie, l)} · ${x.lieuNom} · ${quartier(x)}", 19.sp, couleurCategorie(x.categorie, p))
             Spacer(Modifier.height(12.dp))
-            Txt(x.texteEn(l).orEmpty(), 19.sp, p.texte.copy(alpha = 0.85f), lignes = 4, hauteur = 27.sp)
+            Txt(x.texteEn(l).orEmpty(), 17.sp, p.texte.copy(alpha = 0.85f), lignes = 6, hauteur = 24.sp)
         }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Txt(T.get("recherche", l), 22.sp, p.doux) }
     }
@@ -295,25 +367,35 @@ private fun quartier(e: Evenement): String {
 }
 
 @Composable
-private fun Bandeau(g: Guide, modifier: Modifier) {
+private fun Bandeau(g: Guide, b: Selection.Bandeau?, modifier: Modifier, fermer: () -> Unit) {
     val p = LocalPalette.current
     val l = g.langue
-    val pos = g.mesure?.position
+    val croix = @Composable {
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.size(52.dp).clip(CircleShape).background(p.carte2).clickable(onClick = fermer), contentAlignment = Alignment.Center) {
+            Txt("✕", 22.sp, gras = true)
+        }
+    }
     Column(modifier) {
-        val b = pos?.let { Selection.bandeau(g.evenements, it, g.heureParis) }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (b == null || b.parties.isEmpty()) {
                 item {
                     val moment = if (g.heureParis.toLocalTime() >= Selection.HEURE_SOIR) Selection.Moment.CE_SOIR else Selection.Moment.AUJOURDHUI
-                    Txt(T.titrePartie(moment, Selection.Partie.A_PARIS, l), 34.sp, gras = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Txt(T.titrePartie(moment, Selection.Partie.A_PARIS, l), 30.sp, gras = true, modifier = Modifier.weight(1f))
+                        croix()
+                    }
                     Spacer(Modifier.height(12.dp))
                     Txt(if (l != "fr" && g.contenu.evenements.isNotEmpty()) T.get("fr_seulement", l) else T.get("rien", l), 18.sp, p.doux)
                 }
             } else b.parties.forEachIndexed { i, partie ->
                 item {
-                    Row(Modifier.fillMaxWidth().padding(top = if (i > 0) 10.dp else 0.dp), verticalAlignment = Alignment.Bottom) {
-                        Txt(T.titrePartie(b.moment, partie.partie, l), if (i == 0) 34.sp else 26.sp, gras = true, modifier = Modifier.weight(1f))
-                        if (i == 0) Txt(T.jourCourt(g.heureParis.toLocalDate(), l), 18.sp, p.doux)
+                    Row(Modifier.fillMaxWidth().padding(top = if (i > 0) 10.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Txt(T.titrePartie(b.moment, partie.partie, l), if (i == 0) 30.sp else 24.sp, gras = true)
+                            if (i == 0) Txt(T.jourCourt(g.heureParis.toLocalDate(), l), 16.sp, p.doux)
+                        }
+                        if (i == 0) croix()
                     }
                 }
                 items(partie.evenements.take(12), key = { "${partie.partie}-${it.evenement.cle}" }) { place ->
@@ -322,9 +404,9 @@ private fun Bandeau(g: Guide, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(38.dp)).background(p.ambre)
+        Box(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(34.dp)).background(p.ambre)
             .clickable { g.ouvrir(Ecran.Agenda) }, contentAlignment = Alignment.Center) {
-            Txt(T.get("agenda7", l) + "  →", 22.sp, p.surAmbre, gras = true)
+            Txt(T.get("agenda7", l) + "  →", 20.sp, p.surAmbre, gras = true, lignes = 1)
         }
     }
 }
