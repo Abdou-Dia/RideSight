@@ -113,7 +113,8 @@ private fun Entete(g: Guide, surLogoLong: () -> Unit) {
         Spacer(Modifier.weight(1f))
         if (BuildConfig.SIMULATION && g.origine.isNotEmpty()) {
             val age = g.derniereMesure?.let { java.time.Duration.between(it, g.maintenant).seconds } ?: -1
-            Txt(g.origine + if (age >= 0) " · ${age} s" else "", 11.sp, if (g.gpsPerdu) Color(0xFFE5534B) else p.doux, gras = true)
+            Txt((g.origine + if (age >= 0) " · il y a ${age} s" else "").replace(" · ", "\n"), 10.sp,
+                if (g.gpsPerdu) Color(0xFFE5534B) else p.doux, gras = true, hauteur = 12.sp)
             Spacer(Modifier.width(10.dp))
         }
         if (BuildConfig.SIMULATION) {

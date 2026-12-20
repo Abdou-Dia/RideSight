@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         }.crossfade(true).build())
         setContent {
             LaunchedEffect(Unit) {
-                while (true) { guide.tic(); delay(1000) }
+                while (true) { guide.tic(); source?.let { guide.origine = it.origine }; delay(1000) }
             }
             ThemeRideSight(jour = guide.themeJour) {
                 Application(guide, surLogoLong = ::basculerSimulation)

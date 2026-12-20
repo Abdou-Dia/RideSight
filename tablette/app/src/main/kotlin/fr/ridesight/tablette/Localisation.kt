@@ -5,6 +5,9 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
+import android.location.GnssStatus
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
@@ -27,13 +30,31 @@ interface SourcePosition {
  * plus) et le fournisseur réseau. Une mesure GPS récente reste prioritaire ; les autres ne servent qu'en secours,
  * et seulement si leur précision est correcte.
  */
-class Gps(ctx: Context) : SourcePosition {
+class Gps(private val ctx: Context) : SourcePosition {
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var recevoir: ((Mesure) -> Unit)? = null
     private var dernierGps = 0L     // horloge du système (ms) de la dernière mesure GPS acceptée
     private var dernierFusion = 0L
-    override var origine = "aucune position"
-        private set
+    private var derniereSource = "aucune position"
+    private var satellites: String? = null     // « sat 7/19 » : utilisés / visibles
+    private var precedente: Location? = null    // dernière position transmise, pour déduire vitesse et cap
+
+    /** Ce que la tablette sait faire : sans puce GPS, seule une position approximative (Wi-Fi, antennes) existe. */
+    private val pucePresente = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) &&
+        runCatching { lm.allProviders.contains(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+
+    override val origine: String get() = derniereSource + " · " + when {
+        !pucePresente -> "PAS DE PUCE GPS"
+        !runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false) -> "GPS DÉSACTIVÉ"
+        else -> satellites ?: "sat ?"
+    }
+
+    private val ecouteSatellites = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(status: GnssStatus) {
+            val utilises = (0 until status.satelliteCount).count { status.usedInFix(it) }
+            satellites = "sat $utilises/${status.satelliteCount}"
+        }
+    }
 
     /**
      * Un écouteur par fournisseur : Android ne garde qu'une inscription par écouteur, et un écouteur commun aux
@@ -61,12 +82,25 @@ class Gps(ctx: Context) : SourcePosition {
             .maxByOrNull { (_, l) -> l.elapsedRealtimeNanos }?.let { (f, l) -> transmettre(f, l) }
         for (f in fournisseurs) {
             val e = Ecoute(f)
-            // Le GPS chaque seconde ; les autres aussi souvent qu'ils le peuvent.
-            if (runCatching { lm.requestLocationUpdates(f, 1000L, 0f, e, Looper.getMainLooper()) }.isSuccess) ecoutes += e
+            // Une mesure par seconde, en demandant partout la meilleure précision (le fournisseur fusionné
+            // n'allume le GPS que si on la lui demande).
+            val ok = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val demande = LocationRequest.Builder(1000L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                        .setMinUpdateIntervalMillis(500L).build()
+                    lm.requestLocationUpdates(f, demande, ctx.mainExecutor, e)
+                } else lm.requestLocationUpdates(f, 1000L, 0f, e, Looper.getMainLooper())
+            }.isSuccess
+            if (ok) ecoutes += e
         }
+        if (pucePresente) runCatching { lm.registerGnssStatusCallback(ctx.mainExecutor, ecouteSatellites) }
     }
 
-    override fun arreter() { ecoutes.forEach { lm.removeUpdates(it) }; ecoutes.clear(); recevoir = null }
+    override fun arreter() {
+        ecoutes.forEach { lm.removeUpdates(it) }; ecoutes.clear()
+        runCatching { lm.unregisterGnssStatusCallback(ecouteSatellites) }
+        recevoir = null
+    }
 
     private fun age(l: Location) = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
 
@@ -78,12 +112,12 @@ class Gps(ctx: Context) : SourcePosition {
             LocationManager.GPS_PROVIDER -> dernierGps = maintenant
             LocationManager.FUSED_PROVIDER -> {
                 if (maintenant - dernierGps < 3_000) return            // le GPS répond : il prime
-                if (l.hasAccuracy() && l.accuracy > 100f) return
+                if (l.hasAccuracy() && l.accuracy > SEUIL_SECOURS_M) return
                 dernierFusion = maintenant
             }
             else -> {                                                  // réseau : dernier recours
                 if (maintenant - dernierGps < 3_000 || maintenant - dernierFusion < 3_000) return
-                if (l.hasAccuracy() && l.accuracy > 100f) return
+                if (l.hasAccuracy() && l.accuracy > SEUIL_SECOURS_M) return
             }
         }
         transmettre(fournisseur, l)
@@ -91,12 +125,28 @@ class Gps(ctx: Context) : SourcePosition {
 
     private fun transmettre(fournisseur: String, l: Location) {
         val nom = when (fournisseur) { LocationManager.GPS_PROVIDER -> "GPS"; LocationManager.NETWORK_PROVIDER -> "RÉSEAU"; else -> "FUSION" }
-        origine = nom + (if (l.hasAccuracy()) " ±${l.accuracy.toInt()} m" else "")
-        recevoir?.invoke(Mesure(
-            Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time),
-            if (l.hasSpeed()) l.speed * 3.6 else null,
-            if (l.hasBearing()) l.bearing.toDouble() else null,
-        ))
+        derniereSource = nom + (if (l.hasAccuracy()) " ±${l.accuracy.toInt()} m" else "")
+        // Wi-Fi et antennes ne donnent ni vitesse ni cap : on les déduit du déplacement depuis la position
+        // précédente (au moins 40 m, pour ne pas prendre le bruit pour un mouvement).
+        var vitesse = if (l.hasSpeed()) l.speed * 3.6 else null
+        var cap = if (l.hasBearing()) l.bearing.toDouble() else null
+        val avant = precedente
+        if (avant == null) precedente = l
+        else if (vitesse == null || cap == null) {
+            val m = avant.distanceTo(l)
+            val s = (l.elapsedRealtimeNanos - avant.elapsedRealtimeNanos) / 1e9
+            if (m >= 40 && s > 0) {
+                vitesse = vitesse ?: (m / s * 3.6)
+                cap = cap ?: ((avant.bearingTo(l) + 360) % 360).toDouble()
+                precedente = l
+            }
+        } else precedente = l
+        recevoir?.invoke(Mesure(Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time), vitesse, cap))
+    }
+
+    private companion object {
+        /** Sans GPS, on accepte une position jusqu'à 500 m près : une voiture mal placée vaut mieux qu'une voiture figée. */
+        const val SEUIL_SECOURS_M = 500f
     }
 }
 
