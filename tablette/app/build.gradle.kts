@@ -12,10 +12,20 @@ android {
         applicationId = "fr.ridesight.tablette"
         minSdk = 29          // Android 10 ou plus (cahier des charges)
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.3.4-prototype"
+        versionCode = 8
+        versionName = "0.3.5-prototype"
         // Tablettes ARM uniquement : la carte embarque du code natif, inutile de livrer les autres processeurs.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+    // Clé de la version d'essai gardée dans le dépôt : chaque machine de compilation signe pareil, sinon la
+    // tablette refuse la mise à jour (« application non installée »). Clé de débogage standard, sans valeur.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("signature-essai.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
     buildTypes {
         debug {

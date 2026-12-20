@@ -5,6 +5,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Looper
 import fr.ridesight.regles.MoteurApproche
 import fr.ridesight.regles.Mesure
@@ -17,20 +18,47 @@ interface SourcePosition {
     fun arreter()
 }
 
+/**
+ * Position de la tablette. Le GPS seul décroche souvent en ville (immeubles, tunnels, tablette posée loin du
+ * pare-brise) : on écoute aussi le fournisseur « fusionné » d'Android (GPS + Wi-Fi + antennes, Android 12 et
+ * plus) et le fournisseur réseau. Une mesure GPS récente reste prioritaire ; les autres ne servent qu'en secours,
+ * et seulement si leur précision est correcte.
+ */
 class Gps(ctx: Context) : SourcePosition, LocationListener {
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private var recevoir: ((Mesure) -> Unit)? = null
+    private var dernierGps = 0L  // horloge du système, en ms
 
     @SuppressLint("MissingPermission")
     override fun demarrer(recevoir: (Mesure) -> Unit) {
         this.recevoir = recevoir
+        val fournisseurs = buildList {
+            add(LocationManager.GPS_PROVIDER)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+        }.filter { runCatching { lm.allProviders.contains(it) }.getOrDefault(false) }
+        // Dernière position connue (moins de 2 minutes) : la carte se place tout de suite.
+        fournisseurs.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .filter { System.currentTimeMillis() - it.time < 120_000 }
+            .maxByOrNull { it.time }?.let { transmettre(it) }
         // Une mesure par seconde : la tablette est branchée en continu.
-        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper())
+        for (f in fournisseurs) runCatching { lm.requestLocationUpdates(f, 1000L, 0f, this, Looper.getMainLooper()) }
     }
 
     override fun arreter() { lm.removeUpdates(this); recevoir = null }
 
     override fun onLocationChanged(l: Location) {
+        val maintenant = System.currentTimeMillis()
+        if (l.provider == LocationManager.GPS_PROVIDER) {
+            dernierGps = maintenant
+        } else {
+            if (maintenant - dernierGps < 5_000) return               // le GPS répond : on le garde
+            if (l.hasAccuracy() && l.accuracy > 150f) return            // trop imprécis pour annoncer un lieu
+        }
+        transmettre(l)
+    }
+
+    private fun transmettre(l: Location) {
         recevoir?.invoke(Mesure(
             Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time),
             if (l.hasSpeed()) l.speed * 3.6 else null,

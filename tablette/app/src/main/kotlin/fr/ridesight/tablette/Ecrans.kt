@@ -101,7 +101,7 @@ private fun Entete(g: Guide, surLogoLong: () -> Unit) {
                 Spacer(Modifier.width(20.dp))
                 Column {
                     Txt(T.get("ici", l), 14.sp, p.doux)
-                    Txt(if (g.gpsPerdu) T.get("recherche", l) else g.adresse ?: "…", 19.sp, gras = true, lignes = 1)
+                    Txt(if (g.gpsPerdu) T.get(if (g.mesure != null) "signal_faible" else "recherche", l) else g.adresse ?: "…", 19.sp, gras = true, lignes = 1)
                 }
             }
         } else {
@@ -624,7 +624,7 @@ private fun Sources(g: Guide) {
             }
         }
         Spacer(Modifier.height(18.dp))
-        Txt(T.get("dernier_releve", l) + " : " + (g.contenu.dernierReleve ?: "—"), 17.sp, p.doux)
+        Txt(T.get("dernier_releve", l) + " : " + (g.contenu.dernierReleve ?: "—") + " · RideSight " + BuildConfig.VERSION_NAME, 17.sp, p.doux)
         Spacer(Modifier.height(6.dp))
         Txt("Les données issues de la Ville de Paris sont disponibles sous licence ODbL sur demande : contact à définir.", 17.sp, p.doux)
     }

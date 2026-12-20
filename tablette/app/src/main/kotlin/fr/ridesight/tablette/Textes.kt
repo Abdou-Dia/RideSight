@@ -12,6 +12,7 @@ object T {
     private val t: Map<String, List<String>> = mapOf(
         //                  fr, en, es, it, de
         "ici" to listOf("Vous êtes ici", "You are here", "Está aquí", "Siete qui", "Sie sind hier"),
+        "signal_faible" to listOf("Signal GPS faible…", "Weak GPS signal…", "Señal GPS débil…", "Segnale GPS debole…", "Schwaches GPS-Signal…"),
         "recherche" to listOf("Position recherchée…", "Finding your position…", "Buscando la posición…", "Ricerca della posizione…", "Position wird gesucht…"),
         "prochain" to listOf("PROCHAIN LIEU", "NEXT SIGHT", "PRÓXIMO LUGAR", "PROSSIMO LUOGO", "NÄCHSTER ORT"),
         "devant" to listOf("devant vous", "ahead", "delante", "davanti a voi", "vor Ihnen"),

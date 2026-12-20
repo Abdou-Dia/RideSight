@@ -33,7 +33,7 @@ class Guide(val contenu: Contenu) {
         val DUREE_ALERTE: Duration = Duration.ofSeconds(20)
         val DUREE_FICHE: Duration = Duration.ofSeconds(30)
         val DUREE_LANGUE: Duration = Duration.ofMinutes(10)
-        val GPS_PERDU: Duration = Duration.ofSeconds(15)
+        val GPS_PERDU: Duration = Duration.ofSeconds(30)
         val ROTATION_ATTENTE: Duration = Duration.ofSeconds(12)
     }
 
