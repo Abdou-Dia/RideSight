@@ -12,8 +12,8 @@ android {
         applicationId = "fr.ridesight.tablette"
         minSdk = 29          // Android 10 ou plus (cahier des charges)
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.3-prototype"
+        versionCode = 7
+        versionName = "0.3.4-prototype"
         // Tablettes ARM uniquement : la carte embarque du code natif, inutile de livrer les autres processeurs.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
