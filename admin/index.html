@@ -75,6 +75,7 @@
     <select id="signalement" aria-label="Signalement"><option value="">Tous les signalements</option><option value="aucun">Sans signalement</option></select>
     <input id="q" type="search" placeholder="Titre, lieu ou commune" aria-label="Recherche" style="flex:1;min-width:200px">
     <span class="mu" id="nombre"></span>
+    <button type="button" class="valider" id="tout" hidden>Valider tout l'affiché</button>
   </div>
 </header>
 <main id="liste"></main>
@@ -128,6 +129,7 @@ async function charger() {
     b.onclick = () => { statut = s; charger(); };
     return b;
   }));
+  $('tout').hidden = statut !== 'a_valider' || !d.lignes.length;
   $('nombre').textContent = d.lignes.length + (d.lignes.length > 1 ? ' événements affichés' : ' événement affiché');
   $('liste').replaceChildren(...(d.lignes.length ? d.lignes.map(carte) : [el('div', { id: 'vide', textContent: 'Aucun événement pour ces filtres.' })]));
 }
@@ -224,6 +226,32 @@ async function decider(x, nouveau, a, corrections = {}) {
     dire(e.message, true);
   }
 }
+function filtresAffiches() {
+  const f = {};
+  for (const id of ['zone', 'categorie', 'signalement', 'q']) if ($(id).value) f[id] = $(id).value;
+  return f;
+}
+
+$('tout').onclick = async () => {
+  const par = $('par').value.trim();
+  if (!par) { $('par').focus(); return dire('Indiquez votre nom dans « Validé par » avant de décider.', true); }
+  const b = $('tout'); b.disabled = true;
+  try {
+    const f = filtresAffiches();
+    const r1 = await fetch('/api/validables?' + new URLSearchParams(f)); const c = await r1.json();
+    if (!r1.ok) throw new Error(c.erreur);
+    if (!c.validables) return dire('Rien à valider d’un coup : il ne reste que des événements signalés annulés ou reportés, à décider un par un.', true);
+    let texte = `Valider ${c.validables} événement${c.validables > 1 ? 's' : ''} d’un coup, au nom de ${par} ?\n\nIls pourront être diffusés aux passagers.`;
+    if (c.annules) texte += `\n\n${c.annules} événement${c.annules > 1 ? 's signalés' : ' signalé'} « annulé ou reporté » ${c.annules > 1 ? 'restent' : 'reste'} à valider : à vérifier un par un.`;
+    if (!confirm(texte)) return;
+    const r = await fetch('/api/valider-tout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RideSight': '1' }, body: JSON.stringify({ par, filtres: f, attendu: c.validables }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erreur);
+    dire(`${d.valides} événements validés.` + (d.annules_ou_reportes_restants ? ` ${d.annules_ou_reportes_restants} signalés annulés ou reportés restent à décider.` : ''));
+    charger();
+  } catch (e) { dire(e.message || 'Écran de validation injoignable.', true); }
+  finally { b.disabled = false; }
+};
 charger();
 </script>
 </html>

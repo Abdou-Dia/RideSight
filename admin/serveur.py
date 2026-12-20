@@ -48,8 +48,10 @@ def connexion() -> psycopg.Connection:
     return psycopg.connect(os.environ["RIDESIGHT_DSN"], row_factory=dict_row)
 
 
-def lister(filtres: dict[str, str]) -> dict[str, object]:
-    ou, valeurs = ["true"], []
+def filtre(filtres: dict[str, str]) -> tuple[list[str], list[object]]:
+    """Clause where des filtres de l'écran (statut, zone, catégorie, signalement, recherche)."""
+    ou: list[str] = ["true"]
+    valeurs: list[object] = []
     for champ, permis in (("statut", STATUTS), ("zone", ZONES), ("categorie", CATEGORIES)):
         v = filtres.get(champ)
         if v:
@@ -69,6 +71,11 @@ def lister(filtres: dict[str, str]) -> dict[str, object]:
     if q:
         ou.append("(titre ilike %s or lieu_nom ilike %s or commune ilike %s)")
         valeurs += [f"%{q}%"] * 3
+    return ou, valeurs
+
+
+def lister(filtres: dict[str, str]) -> dict[str, object]:
+    ou, valeurs = filtre(filtres)
     with connexion() as cx:
         lignes = cx.execute(
             f"select * from journal_evenements where {' and '.join(ou)} "
@@ -134,6 +141,47 @@ def decider(demande: dict[str, object]) -> dict[str, object]:
     if ligne is None:
         raise Refus("événement introuvable")
     return ligne
+
+
+def valider_tout(demande: dict[str, object]) -> dict[str, object]:
+    """Valide d'un coup les événements à valider qui correspondent aux filtres affichés.
+
+    Les lignes signalées annulées ou reportées en sont exclues : les valider, c'est affirmer qu'elles ont bien
+    lieu, ce qui se décide une par une (bouton Valider de chaque fiche).
+    """
+    par = str(demande.get("par") or "").strip()
+    filtres = demande.get("filtres") or {}
+    if not par:
+        raise Refus("indiquez votre nom avant de valider")
+    if len(par) > 80:
+        raise Refus("nom trop long")
+    if not isinstance(filtres, dict) or not all(isinstance(v, str) for v in filtres.values()):
+        raise Refus("filtres invalides")
+    filtres = {**filtres, "statut": "a_valider"}
+    ou, valeurs = filtre(filtres)
+    ou.append("not ('annule_ou_reporte' = any(signalements))")
+    attendu = demande.get("attendu")
+    with connexion() as cx:
+        n = cx.execute(f"select count(*) as n from journal_evenements where {' and '.join(ou)}", valeurs).fetchone()["n"]
+        if attendu is not None and attendu != n:
+            raise Refus(f"la liste a changé ({n} événements au lieu de {attendu}) : rechargez et recommencez")
+        cx.execute(
+            f"update journal_evenements set statut = 'valide', valide_par = %s, valide_le = now() "
+            f"where {' and '.join(ou)}", [par, *valeurs])
+        restent = cx.execute(
+            "select count(*) as n from journal_evenements where statut = 'a_valider' "
+            "and 'annule_ou_reporte' = any(signalements)").fetchone()["n"]
+    return {"valides": n, "annules_ou_reportes_restants": restent}
+
+
+def compter_validables(filtres: dict[str, str]) -> dict[str, int]:
+    ou, valeurs = filtre({**filtres, "statut": "a_valider"})
+    with connexion() as cx:
+        r = cx.execute(
+            "select count(*) filter (where not ('annule_ou_reporte' = any(signalements))) as validables, "
+            f"count(*) filter (where 'annule_ou_reporte' = any(signalements)) as annules from journal_evenements "
+            f"where {' and '.join(ou)}", valeurs).fetchone()
+    return {"validables": r["validables"], "annules": r["annules"]}
 
 
 def mettre_en_avant(demande: dict[str, object]) -> dict[str, object]:
@@ -302,6 +350,9 @@ class Requete(BaseHTTPRequestHandler):
             if url.path == "/api/lieux":
                 filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
                 return self._json(200, lister_lieux(filtres))
+            if url.path == "/api/validables":
+                filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
+                return self._json(200, compter_validables(filtres))
             if url.path == "/api/evenements":
                 filtres = {k: v[0] for k, v in parse_qs(url.query).items()}
                 return self._json(200, lister(filtres))
@@ -317,7 +368,7 @@ class Requete(BaseHTTPRequestHandler):
         try:
             chemin = urlparse(self.path).path
             actions = {"/api/decision": decider, "/api/mise-en-avant": mettre_en_avant, "/api/lieu": decider_lieu,
-                       "/api/photo": decider_photo}
+                       "/api/photo": decider_photo, "/api/valider-tout": valider_tout}
             if chemin not in actions:
                 return self._json(404, {"erreur": "page inconnue"})
             taille = int(self.headers.get("Content-Length") or 0)
