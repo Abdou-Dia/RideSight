@@ -58,6 +58,8 @@ import java.io.File
  */
 object FondDeCarte {
     const val NOM = "ile-de-france.pmtiles"
+    /** Captures d'écran de test (Paparazzi) : pas de code natif MapLibre hors tablette, on dessine un fond uni. */
+    var desactivee = false
     fun fichier(ctx: Context): File? = listOfNotNull(
         ctx.getExternalFilesDir(null)?.let { File(it, "carte/$NOM") },
         File(ctx.filesDir, "carte/$NOM"),
@@ -78,7 +80,7 @@ object FondDeCarte {
 @Composable
 fun Carte(position: Position?, cap: Double?, devant: List<LieuDevant>, sombre: Boolean, modifier: Modifier = Modifier) {
     val fond = if (sombre) Color(0xFF1B222B) else Color(0xFFE4E0D6)
-    if (LocalInspectionMode.current) { Box(modifier.background(fond)); return }
+    if (LocalInspectionMode.current || FondDeCarte.desactivee) { Box(modifier.background(fond)); return }
     val ctx = LocalContext.current
     val adresse = remember { FondDeCarte.adresse(ctx) }
     // Changer de thème recrée la carte avec l'autre style.

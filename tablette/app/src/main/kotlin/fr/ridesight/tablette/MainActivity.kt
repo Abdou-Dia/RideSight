@@ -26,7 +26,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var guide: Guide
     private var source: SourcePosition? = null
     private val fond = Executors.newSingleThreadExecutor()
-    private var derniereAdresse: Position? = null
+    private var derniereAdresse: Position? = null   // position de la dernière adresse obtenue
+    private var demandeEnCours = false
+    private var derniereDemande = 0L
     private var epinglageDemande = false
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok: Boolean ->
@@ -84,6 +86,7 @@ class MainActivity : ComponentActivity() {
         source = s
         s.demarrer { m ->
             guide.recevoir(m)
+            guide.origine = s.origine
             chercherAdresse(m.position)
         }
     }
@@ -99,12 +102,19 @@ class MainActivity : ComponentActivity() {
         else source?.arreter()
     }
 
-    /** « Vous êtes ici » : nom de la rue et arrondissement, recalculés tous les 100 m environ. */
+    /**
+     * « Vous êtes ici » : nom de la rue et arrondissement, recalculés tous les 100 m environ (une demande à la fois,
+     * au plus toutes les 5 s). Si l'adresse n'a pas pu être recalculée et qu'on s'est éloigné de plus de 300 m,
+     * elle est effacée : mieux vaut « … » qu'une commune où l'on n'est plus.
+     */
     private fun chercherAdresse(p: Position) {
         val avant = derniereAdresse
-        if (avant != null && fr.ridesight.regles.Selection.distanceKm(avant, p) < 0.1) return
-        derniereAdresse = p
+        val km = if (avant != null) fr.ridesight.regles.Selection.distanceKm(avant, p) else Double.MAX_VALUE
+        if (avant != null && km > 0.3) guide.adresse = null
+        if (km < 0.1 || demandeEnCours || System.currentTimeMillis() - derniereDemande < 5_000) return
         if (!Geocoder.isPresent()) return
+        demandeEnCours = true
+        derniereDemande = System.currentTimeMillis()
         fond.execute {
             val texte = runCatching {
                 @Suppress("DEPRECATION")
@@ -115,7 +125,10 @@ class MainActivity : ComponentActivity() {
                     listOfNotNull(a.thoroughfare, arr ?: a.locality).joinToString(" · ").ifEmpty { null }
                 }
             }.getOrNull()
-            runOnUiThread { if (texte != null) guide.adresse = texte }
+            runOnUiThread {
+                demandeEnCours = false
+                if (texte != null) { guide.adresse = texte; derniereAdresse = p }
+            }
         }
     }
 

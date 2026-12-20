@@ -28,6 +28,7 @@ class CapturesTest {
     )
 
     private fun guide(langue: String = "fr"): Guide {
+        FondDeCarte.desactivee = true
         val racine = File(System.getProperty("user.dir")).parentFile.parentFile
         Selection.chargerContours(File(racine, "scripts/contours.json").readText())
         val c = Contenu.lire(File(racine, "tablette/app/src/main/assets/contenu.json").readText())

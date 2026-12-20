@@ -47,8 +47,11 @@ class Guide(val contenu: Contenu) {
     var maintenant by mutableStateOf(Instant.now())
         private set
     var adresse by mutableStateOf<String?>(null)
+    /** Version d'essai : origine de la position (GPS ±8 m…), affichée dans l'en-tête. */
+    var origine by mutableStateOf("")
     var simulation by mutableStateOf(false)
-    private var derniereMesure: Instant? = null
+    var derniereMesure: Instant? = null
+        private set
     var dernierToucher: Instant = Instant.now()
         private set
 

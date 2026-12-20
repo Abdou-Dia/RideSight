@@ -111,6 +111,11 @@ private fun Entete(g: Guide, surLogoLong: () -> Unit) {
             Txt(T.get("mode_guide", l), 20.sp, p.doux)
         }
         Spacer(Modifier.weight(1f))
+        if (BuildConfig.SIMULATION && g.origine.isNotEmpty()) {
+            val age = g.derniereMesure?.let { java.time.Duration.between(it, g.maintenant).seconds } ?: -1
+            Txt(g.origine + if (age >= 0) " · ${age} s" else "", 11.sp, if (g.gpsPerdu) Color(0xFFE5534B) else p.doux, gras = true)
+            Spacer(Modifier.width(10.dp))
+        }
         if (BuildConfig.SIMULATION) {
             val etat = when (g.themeForce) { null -> "AUTO"; true -> "JOUR"; false -> "NUIT" }
             Box(Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, p.bord, RoundedCornerShape(8.dp))
