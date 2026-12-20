@@ -28,7 +28,11 @@ STATUTS_LIEUX = ("brouillon", "publie", "masque")
 PHOTOS = {"a_decider": "illustration_statut = 'proposee'", "a_verifier": "illustration_statut = 'proposee' and illustration->'signalements' <> '[]'::jsonb",
           "sans_signalement": "illustration_statut = 'proposee' and illustration->'signalements' = '[]'::jsonb",
           "retenue": "illustration_statut = 'retenue'", "ecartee": "illustration_statut = 'ecartee'",
-          "aucune": "illustration is null", "recentes": "photos_recentes <> '[]'::jsonb"}
+          "aucune": "illustration is null", "recentes": "photos_recentes <> '[]'::jsonb",
+          # Même règle que la vue lieux_diffuses (migration 009) : ni photo retenue, ni photo récente sans signalement.
+          "aucune_tablette": "illustration_statut is distinct from 'retenue' and not exists (select 1 from "
+                             "jsonb_array_elements(photos_recentes) p where jsonb_array_length("
+                             "coalesce(p->'signalements', '[]')) = 0)"}
 CATEGORIES = ("musique", "sport", "expositions", "spectacles", "salons", "sorties")
 ZONES = ("paris", "petite_couronne", "grande_couronne")
 STATUTS = ("a_valider", "valide", "refuse")
