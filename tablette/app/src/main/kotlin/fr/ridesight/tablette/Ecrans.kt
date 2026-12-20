@@ -3,7 +3,12 @@ package fr.ridesight.tablette
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,6 +164,27 @@ private fun Image(photo: Photo?, nom: String, modifier: Modifier) {
     }
 }
 
+/** Plusieurs photos : elles défilent seules (toutes les 6 s) ; un appui passe à la suivante. Crédit propre à chacune. */
+@Composable
+private fun Galerie(photos: List<Photo>, nom: String, modifier: Modifier) {
+    if (photos.size <= 1) return Image(photos.firstOrNull(), nom, modifier)
+    var i by remember(photos) { mutableIntStateOf(0) }
+    LaunchedEffect(photos, i) { delay(6000); i = (i + 1) % photos.size }
+    Box(modifier.clickable { i = (i + 1) % photos.size }) {
+        Crossfade(targetState = i, animationSpec = tween(700), label = "photos") { k ->
+            Image(photos[k], nom, Modifier.fillMaxSize())
+        }
+        Row(Modifier.align(Alignment.TopEnd).padding(14.dp).clip(RoundedCornerShape(99.dp))
+            .background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            photos.indices.forEach { k ->
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(99.dp))
+                    .background(if (k == i) Color.White else Color.White.copy(alpha = 0.4f)))
+            }
+        }
+    }
+}
+
 private fun credit(ph: Photo): String {
     val lic = if (ph.licence.contains("Public domain", true) || ph.licence.contains("domaine public", true)) "domaine public" else ph.licence
     return "Photo : ${ph.auteur ?: "auteur inconnu"} · Wikimedia Commons · $lic"
@@ -177,7 +203,7 @@ private fun ModeGuide(g: Guide) {
             Cadre(Modifier.weight(0.5f).fillMaxWidth().clickable { premier?.let { g.ouvrir(Ecran.FicheLieu(it.lieu)) } }) {
                 if (premier != null) {
                     Row(Modifier.fillMaxSize()) {
-                        Image(premier.lieu.illustration, premier.lieu.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
+                        Image(premier.lieu.photo, premier.lieu.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
                         Column(Modifier.weight(0.6f).padding(28.dp)) {
                             Txt("● " + T.get("prochain", l), 15.sp, p.ambre, gras = true, espacement = 2.sp)
                             Spacer(Modifier.height(10.dp))
@@ -230,7 +256,7 @@ private fun Attente(g: Guide) {
     val l = g.langue
     when (val x = g.contenuAttente()) {
         is Lieu -> Row(Modifier.fillMaxSize().clickable { g.ouvrir(Ecran.FicheLieu(x)) }) {
-            Image(x.illustration, x.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
+            Image(x.photo, x.nomEn(l), Modifier.weight(0.4f).fillMaxHeight())
             Column(Modifier.weight(0.6f).padding(28.dp)) {
                 Txt("● " + T.get("a_decouvrir", l), 15.sp, p.vert, gras = true, espacement = 2.sp)
                 Spacer(Modifier.height(10.dp))
@@ -331,7 +357,7 @@ private fun Alerte(g: Guide, a: Ecran.Alerte) {
     val evs = g.moteur.evenementsDuLieu(lieu, g.evenements, j, j.plusDays(1)).take(3)
     Cadre(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
-            Image(lieu.illustration, lieu.nomEn(l), Modifier.weight(0.36f).fillMaxHeight())
+            Galerie(lieu.photosAffichees, lieu.nomEn(l), Modifier.weight(0.36f).fillMaxHeight())
             Column(Modifier.weight(0.64f).padding(horizontal = 36.dp, vertical = 32.dp)) {
                 Txt("● " + T.get("approche", l) + " · " + T.distance(a.distanceM, l).uppercase(), 17.sp, p.ambre, gras = true, espacement = 2.sp)
                 Spacer(Modifier.height(10.dp))
@@ -393,7 +419,7 @@ private fun FicheLieu(g: Guide, lieu: Lieu) {
     Row(Modifier.fillMaxSize()) {
         Cadre(Modifier.weight(0.64f).fillMaxHeight()) {
             Row(Modifier.fillMaxSize()) {
-                Image(lieu.illustration, lieu.nomEn(l), Modifier.weight(0.37f).fillMaxHeight())
+                Galerie(lieu.photosAffichees, lieu.nomEn(l), Modifier.weight(0.37f).fillMaxHeight())
                 Column(Modifier.weight(0.63f).padding(32.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Pastille(T.categorieLieu(lieu.categorie, l).uppercase(), p.ambre)

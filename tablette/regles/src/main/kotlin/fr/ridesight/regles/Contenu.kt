@@ -37,8 +37,13 @@ data class Lieu(
     val textes: Map<String, String> = emptyMap(),
     @SerialName("source_nom") val sourceNom: String = "Wikidata",
     val illustration: Photo? = null,
+    /** Photos montrées au passager : la photo retenue d'abord, puis les photos récentes sans signalement. */
+    val photos: List<Photo> = emptyList(),
 ) {
     val position get() = Position(latitude, longitude)
+    /** Contenus plus anciens sans liste de photos : on garde la photo retenue seule. */
+    val photosAffichees: List<Photo> get() = photos.ifEmpty { listOfNotNull(illustration) }
+    val photo: Photo? get() = photosAffichees.firstOrNull()
     fun nomEn(langue: String) = noms[langue] ?: nom
     fun texteEn(langue: String) = textes[langue] ?: textes["fr"].orEmpty()
 }

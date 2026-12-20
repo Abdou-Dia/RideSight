@@ -26,7 +26,7 @@ sys.path.insert(0, str(RACINE / "scripts"))
 SORTIE = RACINE / "tablette" / "app" / "src" / "main" / "assets" / "contenu.json"
 LANGUES = ("fr", "en", "es", "it", "de")
 CHAMPS_LIEU = ("id", "nom", "categorie", "latitude", "longitude", "commune", "departement", "zone", "rayon_m",
-               "notoriete", "noms", "textes", "source_nom", "illustration")
+               "notoriete", "noms", "textes", "source_nom", "illustration", "photos")
 CHAMPS_EVENEMENT = ("cle", "titre", "categorie", "date_debut", "date_fin", "heure_debut", "heure_fin", "lieu_nom",
                     "adresse", "code_postal", "commune", "departement", "zone", "latitude", "longitude", "gratuit",
                     "prix_indicatif", "texte_fr", "source_nom", "source_type", "mis_en_avant")
@@ -38,6 +38,19 @@ def texte(v: object) -> object:
     if hasattr(v, "strftime"):  # heure
         return v.strftime("%H:%M")  # type: ignore[union-attr]
     return v
+
+
+def nettoyer(photo: dict) -> dict:
+    return {k: v for k, v in photo.items() if k not in ("signalements", "prise_le")}
+
+
+def photos_diffusees(l: dict) -> list[dict]:
+    """Même règle que la vue lieux_diffuses (migration 009) : photo retenue, puis photos récentes sans signalement."""
+    photos = [nettoyer(l["illustration"])] if l.get("illustration_statut") == "retenue" else []
+    for p in l.get("photos_recentes") or []:
+        if not p.get("signalements") and all(p["url"] != q["url"] for q in photos):
+            photos.append(nettoyer(p))
+    return photos
 
 
 def depuis_base() -> tuple[list[dict], list[dict], str | None]:
@@ -61,7 +74,7 @@ def depuis_fichiers(aujourdhui: date) -> tuple[list[dict], list[dict], str | Non
         if l["statut"] != "publie" or not all(l["textes"].get(x) for x in LANGUES):  # type: ignore[union-attr]
             continue
         photo = l.get("illustration") if l.get("illustration_statut") == "retenue" else None
-        lieux.append({**l, "illustration": {k: v for k, v in photo.items() if k != "signalements"} if photo else None,
+        lieux.append({**l, "illustration": nettoyer(photo) if photo else None, "photos": photos_diffusees(l),
                       "source_nom": "Wikidata"})
     lieux.sort(key=lambda l: -int(l.get("notoriete") or 0))
     lignes, erreurs = journal.lire()
@@ -95,8 +108,9 @@ def main() -> int:
     }
     o.sortie.parent.mkdir(parents=True, exist_ok=True)
     o.sortie.write_text(json.dumps(contenu, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    photos = sum(1 for l in contenu["lieux"] if l["illustration"])
-    print(f"{len(lieux)} lieux ({photos} avec photo), {len(evenements)} événements"
+    photos = sum(1 for l in contenu["lieux"] if l["photos"])
+    total = sum(len(l["photos"]) for l in contenu["lieux"])
+    print(f"{len(lieux)} lieux ({photos} avec photo, {total} photos en tout), {len(evenements)} événements"
           f"{' — CONTENU D ESSAI, NON VALIDÉ' if o.journal else ''} → {o.sortie}")
     return 0
 

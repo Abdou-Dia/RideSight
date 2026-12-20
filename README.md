@@ -179,8 +179,11 @@ Fabriquer le fichier : `python3 scripts/carte_extraire.py --sortie ile-de-france
 que l'Île-de-France, zooms 0 à 15 ; `--verifier FICHIER` contrôle un fichier existant. Mise à jour : quelques
 fois par an suffit.
 
-**Photos hors connexion.** Au démarrage, l'application télécharge une fois les photos retenues (960 px) dans sa
-mémoire ; ensuite elles s'affichent sans réseau.
+**Photos hors connexion.** Au démarrage, l'application télécharge une fois les photos diffusées (960 px) dans
+sa mémoire ; ensuite elles s'affichent sans réseau. Un lieu peut en avoir plusieurs (migration 009, champ
+`photos` de l'export) : la photo retenue, puis les photos récentes de Commons sans aucun signalement ; une photo
+récente signalée (droit d'architecte, domaine public à vérifier) n'est pas diffusée. Sur l'alerte et la fiche du
+lieu, elles défilent toutes les 6 s (un appui passe à la suivante), chacune avec son auteur et sa licence.
 
 **Pas encore fait.** Envoi du fichier de carte par le réseau (aujourd'hui par câble), synchronisation avec le serveur, appairage, arrêt à distance, abonnement, zones d'exclusion et secteurs
 d'approche saisis par l'admin, mise en avant des lieux, traduction des textes d'événements (un événement n'est
