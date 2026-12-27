@@ -126,20 +126,27 @@ class Gps(private val ctx: Context) : SourcePosition {
     private fun transmettre(fournisseur: String, l: Location) {
         val nom = when (fournisseur) { LocationManager.GPS_PROVIDER -> "GPS"; LocationManager.NETWORK_PROVIDER -> "RÉSEAU"; else -> "FUSION" }
         derniereSource = nom + (if (l.hasAccuracy()) " ±${l.accuracy.toInt()} m" else "")
-        // Wi-Fi et antennes ne donnent ni vitesse ni cap : on les déduit du déplacement depuis la position
-        // précédente (au moins 40 m, pour ne pas prendre le bruit pour un mouvement).
+        // Cap donné par le GPS : écarté s'il est annoncé trop imprécis (à l'arrêt ou au pas, il part dans tous les sens).
         var vitesse = if (l.hasSpeed()) l.speed * 3.6 else null
-        var cap = if (l.hasBearing()) l.bearing.toDouble() else null
+        var cap = if (l.hasBearing() && !(l.hasBearingAccuracy() && l.bearingAccuracyDegrees > CAP_IMPRECIS_DEG)) l.bearing.toDouble() else null
+        // Wi-Fi et antennes ne donnent ni vitesse ni cap : on les déduit du déplacement depuis la position
+        // précédente, seulement si ce déplacement dépasse nettement l'imprécision des deux positions. Sinon, à
+        // l'arrêt, le simple flottement de la position Wi-Fi (plusieurs dizaines de mètres) passait pour un
+        // déplacement et orientait la flèche au hasard.
         val avant = precedente
         if (avant == null) precedente = l
         else if (vitesse == null || cap == null) {
             val m = avant.distanceTo(l)
             val s = (l.elapsedRealtimeNanos - avant.elapsedRealtimeNanos) / 1e9
-            if (m >= 40 && s > 0) {
-                vitesse = vitesse ?: (m / s * 3.6)
-                cap = cap ?: ((avant.bearingTo(l) + 360) % 360).toDouble()
+            val flou = (if (avant.hasAccuracy()) avant.accuracy else 50f) + (if (l.hasAccuracy()) l.accuracy else 50f)
+            if (m >= maxOf(40f, 1.5f * flou) && s > 0) {
+                val v = m / s * 3.6
+                if (v <= 200) {
+                    vitesse = vitesse ?: v
+                    cap = cap ?: ((avant.bearingTo(l) + 360) % 360).toDouble()
+                }
                 precedente = l
-            }
+            } else if (s > 60) precedente = l      // trop ancienne pour mesurer un déplacement
         } else precedente = l
         recevoir?.invoke(Mesure(Position(l.latitude, l.longitude), Instant.ofEpochMilli(l.time), vitesse, cap))
     }
@@ -147,6 +154,8 @@ class Gps(private val ctx: Context) : SourcePosition {
     private companion object {
         /** Sans GPS, on accepte une position jusqu'à 500 m près : une voiture mal placée vaut mieux qu'une voiture figée. */
         const val SEUIL_SECOURS_M = 500f
+        /** Cap GPS annoncé à plus de 35° près : on ne s'y fie pas. */
+        const val CAP_IMPRECIS_DEG = 35f
     }
 }
 

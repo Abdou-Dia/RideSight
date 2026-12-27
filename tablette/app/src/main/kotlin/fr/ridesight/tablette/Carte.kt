@@ -30,6 +30,7 @@ import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.MultiLineString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
@@ -48,6 +49,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.ridesight.regles.LieuDevant
+import fr.ridesight.regles.Calage
+import fr.ridesight.regles.Lissage
+import androidx.compose.runtime.withFrameNanos
 import fr.ridesight.regles.Position
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -158,8 +162,19 @@ internal data class Etiquette(val lieu: Lieu, val numero: String, val nom: Strin
 private class EtatCarte {
     var carte: MapLibreMap? = null
     var style: Style? = null
-    var derniere: Position? = null      // dernière position appliquée à la caméra
+    var derniere: Position? = null      // dernière position reçue
     var libre = false                   // le passager a déplacé la carte : on ne la suit plus
+    var libreParam = false              // dernière valeur vue du bouton Recentrer
+    var retourJusqua = 0.0              // retour animé sur la voiture en cours jusqu'à cet instant (s)
+    val lissage = Lissage()
+    var vitesseKmh: Double? = null
+    var premier: Position? = null       // prochain lieu, pour le pointillé
+    var zoom: Double? = null
+    var inclinaison = 0.0
+    var tImage = 0.0
+    var cameraAppliquee: Triple<Position, Double, Double>? = null   // position, cap, zoom
+    var inclinaisonAppliquee = -1.0
+    var voitureDessinee: Triple<Position, Double, Position?>? = null  // position, cap, prochain lieu
     var surLieu: (Lieu) -> Unit = {}
     var surGeste: () -> Unit = {}
     val images = HashMap<String, String>()   // nom de l'image d'étiquette → texte dessiné
@@ -193,7 +208,7 @@ private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, vi
                     isScrollGesturesEnabled = true; isZoomGesturesEnabled = true
                 }
                 carte.addOnCameraMoveStartedListener { raison ->
-                    if (raison == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) etat.surGeste()
+                    if (raison == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { etat.libre = true; etat.surGeste() }
                 }
                 carte.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(15.0).build()
                 carte.setStyle(Style.Builder().fromJson(FondDeCarte.style(ctx, sombre, adresse))) { style ->
@@ -263,6 +278,10 @@ private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, vi
         if (cycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) vue.onResume()
         onDispose { cycle.removeObserver(obs); vue.onPause(); vue.onStop(); vue.onDestroy() }
     }
+    // À chaque image de l'écran : voiture, pointillé et caméra avancent en continu.
+    LaunchedEffect(Unit) {
+        while (true) withFrameNanos { ns -> image(etat, vue, ns / 1e9) }
+    }
     AndroidView(factory = { vue }, modifier = modifier, update = {
         val style = etat.style ?: return@AndroidView
         fun point(p: Position) = Point.fromLngLat(p.longitude, p.latitude)
@@ -279,28 +298,94 @@ private fun CarteMapLibre(adresse: String, position: Position?, cap: Double?, vi
         }
         (style.getSource("bulles") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(bulles.filter { !it.first.premier }.map { it.second }))
         (style.getSource("bulle-premier") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(bulles.filter { it.first.premier }.map { it.second }))
-        val premier = etiquettes.firstOrNull { it.premier }
-        (style.getSource("trajet") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(
-            if (position != null && premier != null) Feature.fromGeometry(LineString.fromLngLats(listOf(point(position), point(premier.lieu.position)))) else null)))
-        (style.getSource("voiture") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(
-            listOfNotNull(position?.let { Feature.fromGeometry(point(it)).apply { addNumberProperty("cap", cap ?: 0.0) } })))
-        // Caméra façon GPS de voiture : suit la voiture, orientée dans le sens de la marche, inclinée, la voiture
-        // placée dans le bas de la carte pour voir ce qui arrive. Glissement d'une seconde entre deux mesures.
-        // Tant que le passager explore la carte, on ne la bouge pas.
+        etat.premier = etiquettes.firstOrNull { it.premier }?.lieu?.position
+        etat.vitesseKmh = vitesseKmh
+        if (libre != etat.libreParam) {
+            etat.libreParam = libre
+            etat.libre = libre
+            if (!libre) etat.retourJusqua = -1.0      // à traiter à la prochaine image
+        }
+        // Nouvelle position : calage sur la rue la plus proche, puis transmise au lissage.
         val carte = etat.carte
-        val retour = etat.libre && !libre
-        etat.libre = libre
-        if (!libre && position != null && carte != null && (position != etat.derniere || retour)) {
-            val premiere = etat.derniere == null
+        if (position != null && position != etat.derniere) {
             etat.derniere = position
-            val h = vue.height.toDouble()
-            val cp = CameraPosition.Builder().target(LatLng(position.latitude, position.longitude))
-                .zoom(zoomPour(vitesseKmh)).bearing(cap ?: carte.cameraPosition.bearing).tilt(if (cap != null) 45.0 else 0.0)
-                .padding(0.0, h * 0.40, 0.0, 0.0).build()
-            if (premiere) carte.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
-            else carte.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, false)
+            var p: Position = position
+            var c = cap
+            if (carte != null) caler(carte, position, cap)?.let { r -> p = r.position; if (r.cap != null) c = r.cap }
+            etat.lissage.recevoir(p, vitesseKmh, c, System.nanoTime() / 1e9)
         }
     })
+}
+
+/** Couches des rues sur lesquelles caler la voiture (ni chemins piétons, ni voies de service, ni rails). */
+private val COUCHES_RUES = arrayOf(
+    "roads_minor", "roads_major", "roads_highway", "roads_link",
+    "roads_tunnels_minor", "roads_tunnels_major", "roads_tunnels_highway", "roads_tunnels_link",
+    "roads_bridges_minor", "roads_bridges_major", "roads_bridges_highway", "roads_bridges_link",
+)
+private const val RAYON_CALAGE_M = 30.0
+
+/** Rues dessinées autour de la position (lues dans le fond de carte, sans réseau), puis calage. */
+private fun caler(carte: MapLibreMap, p: Position, cap: Double?): Calage.Resultat? = runCatching {
+    val ecran = carte.projection.toScreenLocation(LatLng(p.latitude, p.longitude))
+    val mpp = carte.projection.getMetersPerPixelAtLatitude(p.latitude).coerceAtLeast(0.05)
+    val r = (RAYON_CALAGE_M / mpp).toFloat().coerceIn(20f, 200f)
+    val zone = android.graphics.RectF(ecran.x - r, ecran.y - r, ecran.x + r, ecran.y + r)
+    val rues = carte.queryRenderedFeatures(zone, *COUCHES_RUES).flatMap { f ->
+        when (val g = f.geometry()) {
+            is LineString -> listOf(g.coordinates())
+            is MultiLineString -> g.coordinates()
+            else -> emptyList()
+        }.map { ligne -> ligne.map { Position(it.latitude(), it.longitude()) } }
+    }
+    Calage.caler(p, rues, cap, RAYON_CALAGE_M)
+}.getOrNull()
+
+/** Zoom de la caméra : il suit la vitesse en douceur. */
+private fun versValeur(actuelle: Double, cible: Double, dt: Double, inertie: Double) =
+    actuelle + (cible - actuelle) * (1 - kotlin.math.exp(-dt / inertie))
+
+/** Une image : voiture et pointillé à leur place lissée, caméra qui suit (sauf si le passager explore la carte). */
+private fun image(etat: EtatCarte, vue: MapView, t: Double) {
+    val style = etat.style ?: return
+    val carte = etat.carte ?: return
+    val dt = (t - etat.tImage).coerceIn(0.0, 0.5)
+    etat.tImage = t
+    val p = etat.lissage.position(t) ?: return
+    val cap = etat.lissage.cap(t)
+    fun point(x: Position) = Point.fromLngLat(x.longitude, x.latitude)
+    fun proches(a: Position, b: Position) = Lissage.ecart(a, b).let { (e, n) -> e * e + n * n } < 0.0025   // 5 cm
+    val dessin = etat.voitureDessinee
+    if (dessin == null || !proches(dessin.first, p) || kotlin.math.abs((cap ?: 0.0) - dessin.second) > 0.05 || dessin.third != etat.premier) {
+        etat.voitureDessinee = Triple(p, cap ?: 0.0, etat.premier)
+        (style.getSource("voiture") as? GeoJsonSource)?.setGeoJson(
+            Feature.fromGeometry(point(p)).apply { addNumberProperty("cap", cap ?: 0.0) })
+        (style.getSource("trajet") as? GeoJsonSource)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(
+            etat.premier?.let { Feature.fromGeometry(LineString.fromLngLats(listOf(point(p), point(it)))) })))
+    }
+    if (etat.libre) return
+    val zoomCible = zoomPour(etat.vitesseKmh)
+    val zoom = etat.zoom?.let { versValeur(it, zoomCible, dt, 1.5) } ?: zoomCible
+    etat.zoom = zoom
+    etat.inclinaison = versValeur(etat.inclinaison, if (cap != null) 45.0 else 0.0, dt, 0.8)
+    val cp = CameraPosition.Builder().target(LatLng(p.latitude, p.longitude)).zoom(zoom)
+        .bearing(cap ?: carte.cameraPosition.bearing).tilt(etat.inclinaison)
+        .padding(0.0, vue.height * 0.40, 0.0, 0.0).build()
+    if (etat.retourJusqua < 0) {
+        // Retour sur la voiture après exploration : un glissement, puis le suivi image par image reprend.
+        carte.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 800, false)
+        etat.retourJusqua = t + 0.85
+        etat.cameraAppliquee = null
+        return
+    }
+    if (t < etat.retourJusqua) return
+    // Voiture immobile et flèche stable : on ne redessine pas la carte pour rien.
+    val avant = etat.cameraAppliquee
+    if (avant != null && proches(avant.first, p) && kotlin.math.abs((cap ?: 0.0) - avant.second) < 0.05 &&
+        kotlin.math.abs(zoom - avant.third) < 0.001 && kotlin.math.abs(etat.inclinaison - etat.inclinaisonAppliquee) < 0.01) return
+    etat.cameraAppliquee = Triple(p, cap ?: 0.0, zoom)
+    etat.inclinaisonAppliquee = etat.inclinaison
+    carte.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
 }
 
 /**
